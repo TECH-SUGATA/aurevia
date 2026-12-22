@@ -210,3 +210,15 @@ test('scan list covers scans without a plant and stays private', async () => {
   assert.equal((await b('/scans')).data.length, 0);
   assert.equal((await client()('/scans')).status, 401);
 });
+
+test('chat asks the light model first with minimal thinking', async () => {
+  const { chatAdvice } = await import('../src/ai.js');
+  const real = globalThis.fetch, calls = [];
+  process.env.GEMINI_API_KEY = 'test';
+  globalThis.fetch = async (url, o) => { calls.push({ url, body: JSON.parse(o.body) }); return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Water it.' }] } }] }) }; };
+  try {
+    assert.equal((await chatAdvice({ question: 'hi' })).answer, 'Water it.');
+    assert.match(calls[0].url, /gemini-3\.5-flash-lite/);
+    assert.deepEqual(calls[0].body.generationConfig, { maxOutputTokens: 2000, thinkingConfig: { thinkingLevel: 'minimal' } });
+  } finally { globalThis.fetch = real; delete process.env.GEMINI_API_KEY; }
+});

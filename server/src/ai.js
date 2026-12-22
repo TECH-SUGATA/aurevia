@@ -6,9 +6,18 @@ const GKEY = () => process.env.GEMINI_API_KEY;
 const GMODEL = () => process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
 // Google Gemini (free tier available in Google AI Studio). Used when only GEMINI_API_KEY is set.
+// Chat favours speed: a light model first. Scans keep GEMINI_MODEL for accuracy.
+const CHAT_MODEL = () => process.env.GEMINI_CHAT_MODEL || 'gemini-3.5-flash-lite';
+// Less "thinking" means faster replies. Supported levels differ by model.
+function thinking(model, fast) {
+  if (model.includes('2.5-flash')) return { thinkingBudget: 0 };
+  if (!model.startsWith('gemini-3')) return undefined;
+  const minimal = model.includes('flash-lite') || /gemini-3\.[56]-flash/.test(model);
+  return { thinkingLevel: fast && minimal ? 'minimal' : 'low' };
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function geminiOnce(model, { system, messages, max_tokens }) {
+async function geminiOnce(model, { system, messages, max_tokens = 600, fast = false }) {
   const contents = messages.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: (Array.isArray(m.content) ? m.content : [{ type: 'text', text: String(m.content) }]).map((b) =>
@@ -17,12 +26,13 @@ async function geminiOnce(model, { system, messages, max_tokens }) {
         : { text: b.text }),
   }));
   const generationConfig = { maxOutputTokens: max_tokens * 4 };
-  if (model.includes('2.5-flash')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  const thinkingConfig = thinking(model, fast);
+  if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': GKEY() },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig }),
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(fast ? 12000 : 25000),
   });
   if (!res.ok) {
     const err = new Error(`AI provider error ${res.status} (${model}): ${(await res.text()).slice(0, 300)}`);
@@ -30,13 +40,15 @@ async function geminiOnce(model, { system, messages, max_tokens }) {
     throw err;
   }
   const data = await res.json();
-  return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n');
+  const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n');
+  if (!text.trim()) throw new Error(`AI returned an empty answer (${model})`); // try the next model
+  return text;
 }
 
 // Tries GEMINI_MODEL first, retries briefly when Google is busy (503/429), then falls back to other models.
 async function callGemini(args) {
   const extra = (process.env.GEMINI_FALLBACKS || 'gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash-lite').split(',');
-  const models = [...new Set([GMODEL(), ...extra].map((m) => m.trim()).filter(Boolean))];
+  const models = [...new Set([...(args.fast ? [CHAT_MODEL()] : []), GMODEL(), ...extra].map((m) => m.trim()).filter(Boolean))];
   let lastErr;
   for (const model of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -99,6 +111,8 @@ export async function chatAdvice({ question, plant, reading, history = [] }) {
   const answer = await callAI({
     system: `You are Aurevia, a friendly plant-care assistant. Be concise (under 100 words) and practical. ${ctx}`,
     messages: [...history.slice(-6), { role: 'user', content: question }],
+    fast: true,
+    max_tokens: 500,
   });
   return { answer: String(answer).replace(/\*\*/g, '') };
 }

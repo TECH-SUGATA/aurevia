@@ -313,6 +313,7 @@ All server settings are environment variables. Copy `.env.example` to `.env` (Do
 | `INVITE_CODE` | *(empty)* | If set, sign-up requires this code. **Strongly recommended**, so strangers cannot spend your AI quota. |
 | `GEMINI_API_KEY` | *(empty)* | Free key from [Google AI Studio](https://aistudio.google.com). Enables real leaf diagnosis and chat. |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model name. The server retries when Google is busy and falls back to other models automatically. |
+| `GEMINI_CHAT_MODEL` | `gemini-3.5-flash-lite` | Faster, lighter model used first for chat. |
 | `ANTHROPIC_API_KEY` | *(empty)* | Optional paid alternative. If set, it takes priority over Gemini. |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Claude model name. |
 | `AI_DAILY_LIMIT` | `30` | AI requests allowed per user per day. |
