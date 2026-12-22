@@ -2,20 +2,25 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
 import { openDb } from '../src/db.js';
+import { forecast } from '../src/insights.js';
 
-let server, base;
-before(() => {
+let server, base, db;
+before(async () => {
   delete process.env.ANTHROPIC_API_KEY; delete process.env.INVITE_CODE;
-  server = createApp(openDb(':memory:')).listen(0);
+  process.env.TRUST_PROXY = '1';
+  db = await openDb(':memory:');
+  server = createApp(db).listen(0);
   base = `http://localhost:${server.address().port}/api`;
 });
 after(() => server.close());
 
 // Tiny client with its own cookie jar (one per "person").
+let ip = 0;
 const client = () => {
   let cookie = '';
+  const from = `10.0.0.${++ip}`;
   return async (path, method = 'GET', body, headers = {}) => {
-    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(cookie && { cookie }), ...headers }, body: body && JSON.stringify(body) });
+    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', 'x-forwarded-for': from, ...(cookie && { cookie }), ...headers }, body: body && JSON.stringify(body) });
     const sc = res.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
     const data = res.status === 204 ? null : await res.json().catch(() => null);
     return { status: res.status, data };
@@ -97,4 +102,65 @@ test('removing a device revokes it; AI needs login and falls back safely; cross-
   assert.equal((await u('/scan', 'POST', { image_base64: 'abc', media_type: 'image/png' })).status, 200);
   assert.equal((await u('/plants', 'GET', null, { origin: 'https://evil.example' })).status, 200); // reads are fine
   assert.equal((await u('/chat', 'POST', { question: 'hi' }, { origin: 'https://evil.example' })).status, 403);
+});
+
+const paired = async (email) => {
+  const u = client(); await u('/auth/signup', 'POST', { email, password: 'password1' });
+  const dev = await newPi();
+  const { data: c } = await u('/devices/claim', 'POST', { code: dev.pairing_code });
+  return { u, send: pi(dev.device_token), id: c.plant_id };
+};
+const endCooldown = () => db.prepare("UPDATE watering_events SET created_at = datetime('now','-1 hour')").run();
+
+test('plant type changes ranges and watering threshold', async () => {
+  const { u, send, id } = await paired('type@x.com');
+  assert.equal((await u(`/plants/${id}/settings`, 'PUT', { species: 'nope' })).status, 400);
+  const { data } = await u(`/plants/${id}/settings`, 'PUT', { species: 'succulent' });
+  assert.equal(data.water_below, 15);
+  const r = await send({ moisture: 25, temperature: 24, ph: 6.5 });
+  assert.equal(r.data.health.score, 100); assert.equal(r.data.pump.run, false);
+});
+
+test('failsafe pauses auto-watering when the soil never gets wetter, and can be resumed', async () => {
+  const { u, send, id } = await paired('fail@x.com');
+  const dry = { moisture: 20, temperature: 24, ph: 6.4 };
+  const runs = [];
+  for (let i = 0; i < 5; i++) { runs.push((await send(dry)).data.pump.run); await endCooldown(); }
+  assert.deepEqual(runs, [true, true, true, false, false]);
+  assert.equal((await u(`/plants/${id}`)).data.safety_pause, true);
+  assert.ok((await u(`/plants/${id}/insights`)).data.alerts.some((a) => a.id === 'safety'));
+  await u(`/plants/${id}/resume`, 'POST');
+  assert.equal((await send(dry)).data.pump.run, true);
+});
+
+test('failsafe stays off when watering works', async () => {
+  const { u, send, id } = await paired('works@x.com');
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await send({ moisture: 20, temperature: 24, ph: 6.4 })).data.pump.run, true);
+    await send({ moisture: 60, temperature: 24, ph: 6.4 });
+    await endCooldown();
+  }
+  assert.equal((await u(`/plants/${id}`)).data.safety_pause, false);
+});
+
+test('history, CSV export and scan journal are private to the owner', async () => {
+  const { u, send, id } = await paired('hist@x.com');
+  await send({ moisture: 50, temperature: 20, ph: 6 });
+  await send({ moisture: 60, temperature: 22, ph: 6.4 });
+  const h = (await u(`/plants/${id}/history?range=7d`)).data;
+  assert.equal(h.stats.moisture.avg, 55); assert.equal(h.stats.moisture.min, 50); assert.ok(h.points.length >= 1);
+  await u('/scan', 'POST', { image_base64: 'abc', media_type: 'image/png', plant_id: id });
+  assert.equal((await u(`/plants/${id}/scans`)).data.length, 1);
+  const csv = await u(`/plants/${id}/export.csv`);
+  assert.equal(csv.status, 200);
+  const other = await paired('spy@x.com');
+  for (const p of ['history', 'scans', 'export.csv', 'insights']) assert.equal((await other.u(`/plants/${id}/${p}`)).status, 404);
+  assert.equal((await other.u(`/plants/${id}/resume`, 'POST')).status, 404);
+});
+
+test('forecast estimates time until dry and ignores readings before a watering', () => {
+  const at = (min) => new Date(Date.UTC(2026, 0, 1, 0, min)).toISOString().slice(0, 19).replace('T', ' ');
+  const pts = [{ moisture: 30, created_at: at(0) }, ...[0, 15, 30, 45, 60].map((m) => ({ moisture: 70 - m / 6, created_at: at(10 + m) }))];
+  assert.deepEqual(forecast(pts, 40), { hours_until_dry: 2, loss_per_hour: 10 });
+  assert.equal(forecast(pts.slice(0, 3), 40), null);
 });

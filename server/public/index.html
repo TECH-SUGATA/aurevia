@@ -126,6 +126,10 @@ main{padding:34px 36px}
 .log li .pill{flex:none;align-self:center}
 @media(min-width:820px){#auth{max-width:420px;margin:0 auto}#app.land #auth{margin-top:6vh}}
 .credit{margin-top:18px;text-align:center;font-size:13px;color:var(--mute);cursor:pointer;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--card)}.credit b{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;text-align:center}.stats b{display:block;font-size:20px}
+.fc{margin-top:8px;font-weight:600;font-size:13px;color:var(--lime)}
+input[type=range]{width:100%;accent-color:var(--leaf);margin-top:10px}
+a.btn{display:block;text-align:center;text-decoration:none}
 .sec{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:30px 0 -4px}
 </style>
 </head>
@@ -212,7 +216,7 @@ main{padding:34px 36px}
   <select class="sel" id="psel" aria-label="Choose plant" hidden></select>
   <div class="card hero">
     <div class="ring"><svg viewBox="0 0 120 120" width="112" height="112"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="12"/><circle id="ringc" cx="60" cy="60" r="50" fill="none" stroke="var(--lime)" stroke-width="12" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="50" transform="rotate(-90 60 60)" style="transition:stroke-dashoffset .8s"/></svg><b id="score">84</b></div>
-    <div><div style="font-weight:600;font-size:18px" id="hmsg">Loading…</div><p class="lbl" style="margin-top:6px" id="hsub">All readings are in the healthy range.</p></div>
+    <div><div style="font-weight:600;font-size:18px" id="hmsg">Loading…</div><p class="lbl" style="margin-top:6px" id="hsub">All readings are in the healthy range.</p><div class="fc" id="fc" hidden></div></div>
   </div>
   <div class="grid">
     <div class="card"><div class="lbl">Soil moisture</div><div class="big"><span id="hm">62</span><small>%</small></div></div>
@@ -220,35 +224,36 @@ main{padding:34px 36px}
     <div class="card"><div class="lbl">Soil pH</div><div class="big"><span id="hp">6.4</span></div></div>
     <div class="card"><div class="lbl">Water tank</div><div class="big"><span id="hk">–</span><small>%</small></div></div>
   </div>
-  <div class="card"><h2>Today</h2>
-    <ul class="log" id="tasks">
-      <li><span>Now</span>Moisture is fine. No watering needed.</li>
-      <li><span>6 PM</span>Rotate the pot a quarter turn.</li>
-      <li><span>Sun</span>Wipe leaves to help them absorb light.</li>
-    </ul></div>
+  <div class="card"><h2>Care plan</h2><ul class="log" id="tasks"><li>Waiting for your plant's data.</li></ul></div>
+  <div class="card" id="typecard" hidden><h2>Plant type</h2><p class="lbl">Sets the healthy ranges and when to water.</p><select class="sel" id="ptype" aria-label="Plant type"></select></div>
   <div class="card"><h2>About Aurevia</h2><p class="sub" style="margin-top:0;line-height:1.55">Aurevia is an AI plant therapist. A Raspberry Pi with soil sensors sends moisture, temperature and pH readings to the server. Aurevia scores your plant's health, waters it automatically when the soil is dry, and lets you scan leaves for disease and ask care questions.</p><div class="ct" style="margin-top:12px"><a>Live monitoring</a><a>Auto-watering</a><a>Leaf scan</a><a>Plant assistant</a></div><button class="btn ghost" data-go="about" style="margin-top:14px">Read the full description</button></div>
   <div class="credit" data-credit role="link" tabindex="0"></div>
 </section>
 
 <section class="page" id="sensors">
-  <h1>Sensors</h1><p class="sub">Live readings, updated every 3 seconds</p>
+  <h1>Sensors</h1><p class="sub">Live readings and trends</p>
   <div class="seg" id="seg"><button class="on" data-k="m">Moisture</button><button data-k="t">Temperature</button><button data-k="p">pH</button></div>
+  <div class="seg" id="rng"><button class="on" data-r="">Live</button><button data-r="24h">24 h</button><button data-r="7d">7 days</button><button data-r="30d">30 days</button></div>
   <div class="card"><div class="row"><div><div class="lbl" id="sl">Soil moisture</div><div class="big"><span id="sv">62</span><small id="su">%</small></div></div><span class="pill" id="sp">Optimal</span></div>
     <svg id="chart" viewBox="0 0 300 140" width="100%" height="140" preserveAspectRatio="none" style="margin-top:10px"></svg>
-    <p class="lbl" id="sr" style="margin-top:8px">Healthy range 45–70%</p></div>
+    <p class="lbl" id="sr" style="margin-top:8px">Healthy range 45–70%</p>
+    <div id="hist" hidden><div class="stats"><div><span class="lbl">Lowest</span><b id="smin">–</b></div><div><span class="lbl">Average</span><b id="savg">–</b></div><div><span class="lbl">Highest</span><b id="smax">–</b></div></div><p class="note" id="swat"></p></div></div>
   <div class="card"><h2>What this means</h2><p class="sub" id="sx" style="margin-top:0;line-height:1.5"></p></div>
+  <a class="btn ghost" id="csv" download hidden style="margin-top:14px">Download readings (CSV)</a>
 </section>
 
 <section class="page" id="scan">
   <h1>Check a leaf</h1><p class="sub">Take or upload a photo to look for disease.</p>
   <label class="drop" id="drop"><input type="file" accept="image/*" id="file" hidden><div id="dz"><div style="font-size:34px">🍃</div><div style="font-weight:600;margin-top:6px">Add a leaf photo</div><div class="lbl">Fill the frame with one leaf</div></div></label>
   <div class="card" id="res" style="display:none"></div>
+  <div class="card"><h2>Leaf journal</h2><ul class="log" id="journal"><li>Your past scans appear here.</li></ul></div>
   
 </section>
 
 <section class="page" id="water">
   <h1>Watering</h1><p class="sub">Let your plant water itself when the soil dries out.</p>
-  <div class="card"><div class="row"><div><h2 style="margin:0">Auto-water</h2><p class="lbl">Starts below 40% moisture</p></div><button class="tog" id="auto" aria-pressed="true" aria-label="Auto-water"></button></div></div>
+  <div class="banner" id="safety" role="alert" hidden style="margin-top:14px">Auto-watering is paused because the soil did not get wetter. Check the tank, tube, pump and sensor.<button class="btn" id="resume" style="margin-top:10px">I checked it. Resume</button></div>
+  <div class="card"><div class="row"><div><h2 style="margin:0">Auto-water</h2><p class="lbl">Starts below <span id="wbv">40</span>% moisture</p></div><button class="tog" id="auto" aria-pressed="true" aria-label="Auto-water"></button></div><input type="range" id="wb" min="10" max="60" step="1" value="40" aria-label="Water below this moisture percentage"></div>
   <div class="card"><div class="row"><div><div class="lbl">Water tank</div><div class="big"><span id="tk">–</span><small>%</small></div></div><span class="pill" id="pump">Idle</span></div><div class="bar"><i id="tkb" style="width:0%"></i></div><button class="pill" id="refill" style="border:0;cursor:pointer;margin-top:12px">Refill tank</button></div>
   <button class="btn" style="margin-top:14px" id="wbtn">Water now</button><div class="banner" id="werr" role="alert" hidden style="margin-top:12px"></div>
   <div class="card"><h2>History</h2><ul class="log" id="wlog"><li>Loading…</li></ul></div>
@@ -280,7 +285,7 @@ const KEYS={m:'moisture',t:'temperature',p:'ph'};
 const cfg={m:{l:'Soil moisture',u:'%',lo:45,hi:70,min:20,max:90,d:0,x:'Moisture shows how much water the roots can reach. Below the range the leaves droop; above it the roots can rot.'},
 t:{l:'Temperature',u:'°C',lo:18,hi:28,min:10,max:35,d:1,x:'Most houseplants like steady warmth. Keep the plant away from cold drafts and direct heater air.'},
 p:{l:'Soil pH',u:'',lo:5.8,hi:7,min:4.5,max:8,d:1,x:'pH controls which nutrients the plant can take up. Slightly acidic soil suits most houseplants.'}};
-let repo=null,user=null,cur='m',plants=[],plant=null,readings=[],pid=null,history=[],mode='login';
+let range='',hist=null,insightAt=0,insightFor=null,profiles={},repo=null,user=null,cur='m',plants=[],plant=null,readings=[],pid=null,history=[],mode='login';
 try{pid=Number(localStorage.getItem('aurevia_pid'))||null}catch(e){}
 
 async function call(path,method='GET',body){
@@ -291,6 +296,8 @@ async function call(path,method='GET',body){
 function showErr(id,m){const b=$(id);b.textContent=m||'';b.hidden=!m;}
 const ago=t=>{const s=Math.max(0,(Date.now()-new Date(t.replace(' ','T')+'Z'))/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago';};
 
+const DEFAULTS=Object.fromEntries(Object.entries(cfg).map(([k,c])=>[k,{lo:c.lo,hi:c.hi}]));
+
 /* ---------- navigation ---------- */
 function go(id){
  if(PROTECTED.includes(id)&&!user)id='auth';
@@ -298,7 +305,7 @@ function go(id){
  const t=(id==='devs'||id==='about')?'me':id,b=$(`#nav button[data-p="${t}"]`);if(b)b.classList.add('on');
  $('#app').classList.toggle('land',id==='landing'||id==='auth');
  $('main').scrollTop=0;
- if(id==='water')loadWater();if(id==='me')loadMe();
+ if(id==='water')loadWater();if(id==='me')loadMe();if(id==='scan')loadJournal();if(id==='sensors')loadHistory();
  if(location.hash!=='#'+id){try{location.hash=id}catch(e){}}
 }
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -327,7 +334,8 @@ $('#abtn').onclick=async()=>{
   await afterLogin();go(plants.length?'home':'me');
  }catch(e){showErr('#aerr',e.message);}};
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#abtn').click();};
-$('#logout').onclick=async()=>{try{await call('/auth/logout','POST')}catch(e){}user=null;plant=null;plants=[];readings=[];go('landing');};
+$('#logout').onclick=async()=>{try{await call('/auth/logout','POST')}catch(e){}user=null;plant=null;plants=[];readings=[];pid=null;history=[];hist=null;insightFor=null;
+ $('#chat').innerHTML='<div class="msg">Hi! Ask me anything about your plant.</div>';$('#res').style.display='none';$('#journal').innerHTML='';$('#tasks').innerHTML='';$('#fc').hidden=true;go('landing');};
 async function afterLogin(){$('#who').textContent=user.email;await load();}
 
 /* ---------- data ---------- */
@@ -338,12 +346,18 @@ async function load(){
   plant=plants.find(p=>p.id===pid)||plants[0]||null;pid=plant?plant.id:null;
   try{if(pid)localStorage.setItem('aurevia_pid',pid)}catch(e){}
   readings=plant?await call('/plants/'+pid+'/readings?limit=30'):[];
+  await loadInsights();
   $('#off').hidden=true;render();
   if($('#me').classList.contains('on'))loadMe();
  }catch(e){if(user){$('#off').textContent=e instanceof TypeError?'Cannot reach the Aurevia server.':e.message;$('#off').hidden=false;}}
 }
 
 function render(){
+ for(const [k,n] of Object.entries(KEYS)){const g=plant?.ranges?.[n]||DEFAULTS[k];cfg[k].lo=g.lo;cfg[k].hi=g.hi;}
+ $('#typecard').hidden=!plant;$('#csv').hidden=!plant;$('#safety').hidden=!plant?.safety_pause;
+ if(plant){$('#csv').href=API+'/plants/'+pid+'/export.csv';$('#wbv').textContent=plant.water_below;
+  if(document.activeElement!==$('#wb'))$('#wb').value=plant.water_below;
+  if(document.activeElement!==$('#ptype'))$('#ptype').value=profiles[plant.species]?plant.species:'general';}
  const sel=$('#psel'),sig=plants.map(p=>p.id+p.name).join('|')+pid;
  sel.hidden=plants.length<2;
  if(plants.length>1&&sel.dataset.sig!==sig){sel.dataset.sig=sig;sel.innerHTML=plants.map(p=>`<option value="${p.id}"${p.id===pid?' selected':''}>${esc(p.name)}</option>`).join('');}
@@ -351,6 +365,7 @@ function render(){
   $('#pn').textContent='No plant yet';$('#ps').textContent='Connect your Raspberry Pi to begin';
   $('#hmsg').textContent='Connect your Raspberry Pi';$('#hsub').textContent='Open the Me tab and enter the pairing code shown on your Pi.';
   $('#score').textContent='–';$('#ringc').style.strokeDashoffset=314;$('#hpill').textContent='–';$('#hpill').className='pill';
+  ['#hm','#ht','#hp','#hk','#tk'].forEach(i=>$(i).textContent='–');$('#tkb').style.width='0%';
   drawChart();return;}
  const r=plant.latest,h=plant.health;
  $('#pn').textContent=plant.name;
@@ -364,22 +379,51 @@ function render(){
   const ok=h.label==='thriving',mid=h.label==='needs_care',low=h.status.moisture==='low';
   $('#hpill').textContent=ok?'Thriving':mid?'Needs care':'Stressed';$('#hpill').className='pill '+(ok?'':mid?'warn':'bad');
   $('#hmsg').textContent=plant.name+(ok?' is happy':mid?' needs attention':' is stressed');
-  $('#hsub').textContent=ok?'All readings are in the healthy range.':low?'Soil is getting dry. Water soon.':'Some readings are outside the healthy range.';
-  $('#tasks').firstElementChild.lastChild.textContent=low?'Soil is dry. Water your plant.':'Moisture is fine. No watering needed.';
+  const fine=Object.values(h.status).every(v=>v==='optimal');
+  $('#hsub').textContent=fine?'All readings are in the healthy range.':low?'Soil is getting dry. Water soon.':h.status.moisture==='high'?'Soil is wetter than this plant likes.':'Some readings are outside the healthy range.';
  }else{$('#hmsg').textContent='Waiting for sensor data';$('#hsub').textContent='Your Pi is paired. The first reading arrives within seconds.';
   $('#score').textContent='–';$('#ringc').style.strokeDashoffset=314;$('#hpill').textContent='–';$('#hpill').className='pill';}
  drawChart();
 }
-$('#psel').onchange=e=>{pid=Number(e.target.value);load();};
+$('#psel').onchange=e=>{pid=Number(e.target.value);hist=null;load().then(()=>{loadHistory();loadJournal();loadWater();});};
+
+/* ---------- insights, trends, journal ---------- */
+const when=t=>new Date(t.replace(' ','T')+'Z').toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+// Refreshed once a minute (not every 3 s) to keep database reads low.
+async function loadInsights(){
+ if(!plant){$('#fc').hidden=true;$('#tasks').innerHTML='<li>Connect your Pi to get a care plan.</li>';insightFor=null;return;}
+ const key=[pid,plant.species,plant.water_below,plant.auto_water,plant.safety_pause,!!plant.latest,plant.device_online].join();
+ if(key===insightFor&&Date.now()-insightAt<60000)return;
+ const d=await call('/plants/'+pid+'/insights');insightFor=key;insightAt=Date.now();
+ $('#tasks').innerHTML=d.plan.map(t=>`<li><span>${esc(t.when)}</span>${esc(t.text)}</li>`).join('');
+ const f=d.forecast;$('#fc').hidden=!f||f.hours_until_dry<=0;
+ if(f)$('#fc').textContent='💧 Needs water in about '+(f.hours_until_dry<48?f.hours_until_dry+' h':Math.round(f.hours_until_dry/24)+' days');}
+async function loadHistory(){
+ hist=null;drawChart();if(!range||!pid)return;
+ const want=pid+range;
+ try{const d=await call('/plants/'+pid+'/history?range='+range);if(want===pid+range){hist=d;drawChart();}}catch(e){}}
+async function loadJournal(){
+ if(!pid){$('#journal').innerHTML='<li>Your past scans appear here.</li>';return;}
+ try{const l=await call('/plants/'+pid+'/scans');
+  $('#journal').innerHTML=l.length?l.map(x=>`<li><div style="flex:1"><b>${esc(x.diagnosis)}</b><div class="lbl">${when(x.created_at)} · ${esc(x.advice)}</div></div>${x.severity&&x.severity!=='none'?`<span class="pill warn">${esc(x.severity)}</span>`:''}</li>`).join(''):'<li>No scans yet.</li>';
+ }catch(e){}}
+$$('#rng button').forEach(b=>b.onclick=()=>{$$('#rng button').forEach(x=>x.classList.remove('on'));b.classList.add('on');range=b.dataset.r;loadHistory();});
+$('#ptype').onchange=e=>{if(pid)act(()=>call('/plants/'+pid+'/settings','PUT',{species:e.target.value}));};
+$('#wb').oninput=e=>{$('#wbv').textContent=e.target.value;};
+$('#wb').onchange=e=>{e.target.blur();if(pid)act(()=>call('/plants/'+pid+'/settings','PUT',{water_below:Number(e.target.value)}));};
+$('#resume').onclick=()=>{if(pid)act(()=>call('/plants/'+pid+'/resume','POST'));};
 
 function drawChart(){
- const c=cfg[cur],k=KEYS[cur],a=readings.map(x=>x[k]),y=v=>140-(v-c.min)/(c.max-c.min)*140;
+ const c=cfg[cur],k=KEYS[cur],a=(range?hist?.points||[]:readings).map(x=>x[k]),y=v=>140-(v-c.min)/(c.max-c.min)*140;
  const pts=a.map((v,i)=>(i?'L':'M')+(i/Math.max(a.length-1,1)*300).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
  $('#chart').innerHTML=`<rect x="0" y="${y(c.hi)}" width="300" height="${y(c.lo)-y(c.hi)}" fill="var(--leaf)" opacity=".12"/>`+(a.length>1?`<path d="${pts}" fill="none" stroke="var(--leaf)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`:'');
  const v=plant&&plant.latest?plant.latest[k]:null,st=plant&&plant.health?plant.health.status[k]:null;
  $('#sl').textContent=c.l;$('#sv').textContent=v===null?'–':v.toFixed(c.d);$('#su').textContent=c.u;
  $('#sp').textContent=st?(st==='optimal'?'Optimal':st==='low'?'Low':'High'):'';$('#sp').className='pill '+(st&&st!=='optimal'?'warn':'');
- $('#sr').textContent='Healthy range '+c.lo+'–'+c.hi+c.u;$('#sx').textContent=c.x;}
+ $('#sr').textContent='Healthy range '+c.lo+'–'+c.hi+c.u+(range&&a.length<2?' · Not enough history yet':'');$('#sx').textContent=c.x;
+ const st2=range&&hist?.stats[k];$('#hist').hidden=!st2;
+ if(st2){$('#smin').textContent=st2.min.toFixed(c.d)+c.u;$('#savg').textContent=st2.avg.toFixed(c.d)+c.u;$('#smax').textContent=st2.max.toFixed(c.d)+c.u;
+  $('#swat').textContent='Watered '+hist.waterings+(hist.waterings===1?' time':' times')+' in this period';}}
 $$('#seg button').forEach(b=>b.onclick=()=>{$$('#seg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');cur=b.dataset.k;drawChart();});
 
 /* ---------- watering ---------- */
@@ -413,6 +457,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  $('#dz').innerHTML=`<img src="${URL.createObjectURL(f)}" alt="Your leaf photo">`;
  const r=$('#res');r.style.display='block';r.innerHTML='<p class="sub">Analyzing…</p>';
  try{const x=await call('/scan','POST',{image_base64:await b64(f),media_type:f.type,plant_id:pid});
+  loadJournal();
   const bad=x.confidence>0&&x.severity!=='none';
   r.innerHTML=`<div class="row"><h2 style="margin:0">${esc(x.diagnosis)}</h2>${x.confidence>0?`<span class="pill ${bad?'warn':''}">${Math.round(x.confidence)}% sure</span>`:''}</div><p class="sub" style="line-height:1.5">${esc(x.advice)}</p>${x.demo?'<p class="note">Demo answer. The server owner can add an AI key for real diagnoses.</p>':''}`;
  }catch(err){r.innerHTML=`<p class="sub" style="color:var(--bad)">${esc(err.message)}</p>`;}};
@@ -447,7 +492,8 @@ $$('[data-credit]').forEach(el=>{const d=DEVS[0];el.innerHTML=`Developed by <b>$
 
 /* ---------- start ---------- */
 (async function boot(){
- try{const hh=await call('/health');repo=hh.repo;}catch(e){showErr('#aerr','The Aurevia server is not responding, so sign-up and login will fail. Owner: open /api/health on this site to check the backend.');}
+ try{const hh=await call('/health');repo=hh.repo;profiles=hh.profiles||{};
+  $('#ptype').innerHTML=Object.entries(profiles).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');}catch(e){showErr('#aerr','The Aurevia server is not responding, so sign-up and login will fail. Owner: open /api/health on this site to check the backend.');}
  paintAuth();
  try{user=(await call('/auth/me')).user;await afterLogin();}catch(e){user=null;}
  const id=location.hash.slice(1);if(id&&$('#'+id)&&$('#'+id).classList.contains('page'))go(id);

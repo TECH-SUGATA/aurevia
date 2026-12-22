@@ -2,11 +2,15 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
-import { summary, RANGES } from './health.js';
+import { summary, RANGES, PROFILES, profileOf } from './health.js';
+import { forecast, alertsFor, carePlan } from './insights.js';
 import { diagnoseLeaf, chatAdvice, aiEnabled } from './ai.js';
 
 const WATER_ML = 200, TANK_COST = 6, COOLDOWN_MIN = 30, SESSION_DAYS = 30, ONLINE_SEC = 120;
 const MAX_DEVICES = 5, MAX_PLANTS = 10;
+const MAX_DRY_FAILS = 3, MIN_RISE = 3;
+// time window in SQL form, and the number of seconds each chart point covers
+const WINDOWS = { '24h': ['-1 day', 900], '7d': ['-7 days', 3600 * 2], '30d': ['-30 days', 3600 * 8] };
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const rand = () => crypto.randomBytes(32).toString('base64url');
@@ -85,8 +89,9 @@ export function createApp(db) {
   const isOnline = (t) => Boolean(t) && Date.now() - new Date(t.replace(' ', 'T') + 'Z').getTime() < ONLINE_SEC * 1000;
   const present = async (p) => {
     const r = await latest(p.id), seen = await lastSeen(p.id);
-    const { pending_ml, ...rest } = p;
-    return { ...rest, auto_water: Boolean(p.auto_water), latest: r || null, health: r ? summary(r) : null, last_seen: seen, device_online: isOnline(seen) };
+    const { pending_ml, dry_fails, check_moisture, ...rest } = p;
+    const prof = profileOf(p.species);
+    return { ...rest, auto_water: Boolean(p.auto_water), safety_pause: Boolean(p.safety_pause), ranges: prof.ranges, latest: r || null, health: r ? summary(r, prof.ranges) : null, last_seen: seen, device_online: isOnline(seen) };
   };
   async function ensureCode(d) {
     const now = (await db.prepare("SELECT datetime('now') AS n").get()).n;
@@ -107,6 +112,12 @@ export function createApp(db) {
   async function ingest(plant, r) {
     await db.prepare('INSERT INTO readings (plant_id, moisture, temperature, ph) VALUES (?,?,?,?)').run(plant.id, r.moisture, r.temperature, r.ph);
     let pump = { run: false, ml: 0 };
+    // Did the last automatic watering reach the soil?
+    let check = plant.check_moisture, fails = plant.dry_fails;
+    if (check !== null && r.moisture >= check + MIN_RISE) {
+      check = null; fails = 0;
+      await db.prepare('UPDATE plants SET check_moisture = NULL, dry_fails = 0 WHERE id = ?').run(plant.id);
+    }
     const water = async (source, ml) => {
       await db.prepare('INSERT INTO watering_events (plant_id, source, amount_ml) VALUES (?,?,?)').run(plant.id, source, ml);
       await db.prepare('UPDATE plants SET tank_percent = MAX(0, tank_percent - ?), pending_ml = 0 WHERE id = ?').run(TANK_COST, plant.id);
@@ -115,11 +126,19 @@ export function createApp(db) {
     if (plant.pending_ml > 0) {
       if (plant.tank_percent >= 5) await water('manual', plant.pending_ml);
       else await db.prepare('UPDATE plants SET pending_ml = 0 WHERE id = ?').run(plant.id);
-    } else if (plant.auto_water && r.moisture < plant.water_below && plant.tank_percent >= 5) {
+    } else if (plant.auto_water && !plant.safety_pause && r.moisture < plant.water_below && plant.tank_percent >= 5) {
       const recent = await db.prepare("SELECT 1 FROM watering_events WHERE plant_id = ? AND created_at > datetime('now', ?) LIMIT 1").get(plant.id, `-${COOLDOWN_MIN} minutes`);
-      if (!recent) await water('auto', WATER_ML);
+      if (!recent) {
+        if (check !== null) fails += 1; // the previous watering never showed up in the soil
+        if (fails >= MAX_DRY_FAILS) {
+          await db.prepare('UPDATE plants SET safety_pause = 1, dry_fails = ?, check_moisture = NULL WHERE id = ?').run(fails, plant.id);
+        } else {
+          await water('auto', WATER_ML);
+          await db.prepare('UPDATE plants SET check_moisture = ?, dry_fails = ? WHERE id = ?').run(r.moisture, fails, plant.id);
+        }
+      }
     }
-    return { health: summary(r), pump };
+    return { health: summary(r, profileOf(plant.species).ranges), pump };
   }
   const validReading = (b) => {
     const { moisture, temperature, ph } = b || {};
@@ -128,7 +147,7 @@ export function createApp(db) {
     return { moisture, temperature, ph };
   };
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), invite_required: Boolean(process.env.INVITE_CODE), repo: process.env.GITHUB_REPO || null, ranges: RANGES }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), invite_required: Boolean(process.env.INVITE_CODE), repo: process.env.GITHUB_REPO || null, ranges: RANGES, profiles: Object.fromEntries(Object.entries(PROFILES).map(([k, p]) => [k, p.label])) }));
 
   // ---- Accounts ----
   const byIp = (req) => req.ip;
@@ -210,12 +229,15 @@ export function createApp(db) {
   app.get('/api/plants/:id', requireUser, withPlant, ah(async (req, res) => res.json(await present(req.plant))));
 
   app.put('/api/plants/:id/settings', requireUser, withPlant, ah(async (req, res) => {
-    const { auto_water, water_below, name } = req.body || {};
+    const { auto_water, water_below, name, species } = req.body || {};
+    if (species !== undefined && !(typeof species === 'string' && Object.hasOwn(PROFILES, species))) return bad(res, 'Unknown plant type');
     if (auto_water !== undefined && typeof auto_water !== 'boolean') return bad(res, 'auto_water must be true or false');
     if (water_below !== undefined && !(num(water_below) !== null && water_below >= 10 && water_below <= 60)) return bad(res, 'water_below must be a number between 10 and 60');
     if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 60)) return bad(res, 'name must be 1-60 characters');
-    await db.prepare('UPDATE plants SET auto_water = ?, water_below = ?, name = ? WHERE id = ?').run(
-      auto_water === undefined ? req.plant.auto_water : Number(auto_water), water_below ?? req.plant.water_below, name?.trim() ?? req.plant.name, req.plant.id);
+    // Choosing a new plant type also applies its watering threshold, unless one is sent too.
+    const threshold = water_below ?? (species && species !== req.plant.species ? PROFILES[species].water_below : req.plant.water_below);
+    await db.prepare('UPDATE plants SET auto_water = ?, water_below = ?, name = ?, species = ? WHERE id = ?').run(
+      auto_water === undefined ? req.plant.auto_water : Number(auto_water), threshold, name?.trim() ?? req.plant.name, species ?? req.plant.species, req.plant.id);
     res.json(await present(await db.prepare('SELECT * FROM plants WHERE id = ?').get(req.plant.id)));
   }));
 
@@ -228,6 +250,56 @@ export function createApp(db) {
   app.get('/api/plants/:id/readings', requireUser, withPlant, ah(async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 500);
     res.json((await db.prepare('SELECT moisture, temperature, ph, created_at FROM readings WHERE plant_id = ? ORDER BY id DESC LIMIT ?').all(req.plant.id, limit)).reverse());
+  }));
+
+  app.get('/api/plants/:id/insights', requireUser, withPlant, ah(async (req, res) => {
+    const p = req.plant, ranges = profileOf(p.species).ranges;
+    const points = (await db.prepare("SELECT moisture, created_at FROM readings WHERE plant_id = ? AND created_at > datetime('now','-3 hours') ORDER BY id DESC LIMIT 1100").all(p.id)).reverse();
+    const reading = await latest(p.id), seen = await lastSeen(p.id), online = isOnline(seen);
+    const health = reading ? summary(reading, ranges) : null;
+    const prediction = online ? forecast(points, p.water_below) : null;
+    const alerts = alertsFor({ plant: p, reading, health, online, seen });
+    const lastScan = await db.prepare('SELECT created_at FROM scans WHERE plant_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1').get(p.id, req.user.id);
+    res.json({ forecast: prediction, alerts, plan: carePlan({ plant: p, reading, alerts, prediction, lastScan }) });
+  }));
+
+  app.get('/api/plants/:id/history', requireUser, withPlant, ah(async (req, res) => {
+    const range = Object.hasOwn(WINDOWS, req.query.range) ? req.query.range : '24h';
+    const [since, step] = WINDOWS[range];
+    const rows = await db.prepare(`SELECT MIN(created_at) AS created_at, COUNT(*) AS n,
+        AVG(moisture) AS moisture, MIN(moisture) AS moisture_min, MAX(moisture) AS moisture_max,
+        AVG(temperature) AS temperature, MIN(temperature) AS temperature_min, MAX(temperature) AS temperature_max,
+        AVG(ph) AS ph, MIN(ph) AS ph_min, MAX(ph) AS ph_max
+      FROM readings WHERE plant_id = ? AND created_at > datetime('now', ?)
+      GROUP BY CAST(strftime('%s', created_at) AS INTEGER) / ${step} ORDER BY created_at`).all(req.plant.id, since);
+    const total = rows.reduce((s, r) => s + r.n, 0);
+    const stats = {};
+    for (const k of ['moisture', 'temperature', 'ph']) {
+      stats[k] = total ? {
+        avg: rows.reduce((s, r) => s + r[k] * r.n, 0) / total,
+        min: Math.min(...rows.map((r) => r[`${k}_min`])),
+        max: Math.max(...rows.map((r) => r[`${k}_max`])),
+      } : null;
+    }
+    const waterings = (await db.prepare("SELECT COUNT(*) AS c FROM watering_events WHERE plant_id = ? AND created_at > datetime('now', ?)").get(req.plant.id, since)).c;
+    res.json({ range, stats, waterings, points: rows.map((r) => ({ created_at: r.created_at, moisture: r.moisture, temperature: r.temperature, ph: r.ph })) });
+  }));
+
+  // Up to the newest 20,000 readings (about 2 days at one every 10 s), oldest first.
+  app.get('/api/plants/:id/export.csv', requireUser, withPlant, ah(async (req, res) => {
+    const rows = (await db.prepare('SELECT created_at, moisture, temperature, ph FROM readings WHERE plant_id = ? ORDER BY id DESC LIMIT 20000').all(req.plant.id)).reverse();
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="aurevia-plant-${req.plant.id}.csv"` });
+    res.send(['time_utc,moisture_percent,temperature_c,ph', ...rows.map((r) => `${r.created_at},${r.moisture},${r.temperature},${r.ph}`)].join('\n') + '\n');
+  }));
+
+  app.get('/api/plants/:id/scans', requireUser, withPlant, ah(async (req, res) => {
+    res.json(await db.prepare('SELECT diagnosis, confidence, advice, severity, created_at FROM scans WHERE plant_id = ? AND user_id = ? ORDER BY id DESC LIMIT 20').all(req.plant.id, req.user.id));
+  }));
+
+  // Clear the pump failsafe after the user has checked the hardware.
+  app.post('/api/plants/:id/resume', requireUser, withPlant, ah(async (req, res) => {
+    await db.prepare('UPDATE plants SET safety_pause = 0, dry_fails = 0, check_moisture = NULL WHERE id = ?').run(req.plant.id);
+    res.json({ safety_pause: false });
   }));
 
   // Manual watering is queued; the Pi receives it in the reply to its next reading.

@@ -1,7 +1,9 @@
+import { profileOf } from './health.js';
+
 const KEY = () => process.env.ANTHROPIC_API_KEY;
 const MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 const GKEY = () => process.env.GEMINI_API_KEY;
-const GMODEL = () => process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GMODEL = () => process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
 // Google Gemini (free tier available in Google AI Studio). Used when only GEMINI_API_KEY is set.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -78,7 +80,7 @@ export async function diagnoseLeaf({ image_base64, media_type, plant }) {
     system: 'You are a plant pathologist. Look at the leaf photo and reply with ONLY a JSON object: {"diagnosis": string, "confidence": number 0-100, "severity": "none"|"mild"|"moderate"|"severe", "advice": string (2-3 short sentences of practical care steps)}. If the image is not a plant leaf, say so in diagnosis with confidence 0.',
     messages: [{ role: 'user', content: [
       { type: 'image', source: { type: 'base64', media_type, data: image_base64 } },
-      { type: 'text', text: plant ? `Plant: ${plant.name} (${plant.species}).` : 'Diagnose this leaf.' },
+      { type: 'text', text: plant ? `Plant: ${plant.name} (${profileOf(plant.species).label}).` : 'Diagnose this leaf.' },
     ] }],
   });
   try { return JSON.parse(text.replace(/```json|```/g, '').trim()); }
@@ -89,9 +91,11 @@ export async function chatAdvice({ question, plant, reading, history = [] }) {
   if (!aiEnabled()) {
     return { answer: `Monty's latest readings: moisture ${reading?.moisture ?? '?'}%, ${reading?.temperature ?? '?'}°C, pH ${reading?.ph ?? '?'}. Set GEMINI_API_KEY (free) or ANTHROPIC_API_KEY to enable full answers.`, demo: true };
   }
-  const ctx = plant && reading
-    ? `Plant: ${plant.name} (${plant.species}). Latest readings: moisture ${reading.moisture}%, temperature ${reading.temperature}°C, pH ${reading.ph}. Healthy ranges: moisture 45-70%, temperature 18-28°C, pH 5.8-7.`
-    : 'No sensor data available.';
+  let ctx = 'No sensor data available.';
+  if (plant && reading) {
+    const { label, ranges: g } = profileOf(plant.species);
+    ctx = `Plant: ${plant.name} (${label}). Latest readings: moisture ${reading.moisture}%, temperature ${reading.temperature}°C, pH ${reading.ph}. Healthy ranges: moisture ${g.moisture.lo}-${g.moisture.hi}%, temperature ${g.temperature.lo}-${g.temperature.hi}°C, pH ${g.ph.lo}-${g.ph.hi}.`;
+  }
   const answer = await callAI({
     system: `You are Aurevia, a friendly plant-care assistant. Be concise (under 100 words) and practical. ${ctx}`,
     messages: [...history.slice(-6), { role: 'user', content: question }],

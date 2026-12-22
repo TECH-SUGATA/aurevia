@@ -70,6 +70,12 @@ It is a complete, multi-user product rather than a single-device demo. Anyone ca
 | 💧 | **Automatic watering** | The server orders the pump to run when moisture drops below the plant's threshold. Every watering is logged, with a cooldown between runs. |
 | 🕹️ | **Water now** | Tap once in the app. The order is queued and delivered to the Pi with its next reading. |
 | 💬 | **Plant care assistant** | Ask a question and get a short answer based on that plant's latest readings. |
+| 🔮 | **Watering forecast** | Estimates when the soil will need water from the recent drying rate. |
+| 🚨 | **Alerts and care plan** | In-app warnings for dry or wet soil, low tank, offline Pi and out-of-range values. |
+| 🛟 | **Pump failsafe** | Auto-watering pauses if 3 waterings in a row do not raise soil moisture. |
+| 📊 | **Trends and export** | 24 hour, 7 day and 30 day charts, plus CSV download of recent readings. |
+| 🌵 | **Plant types** | Healthy ranges and watering threshold for succulents, herbs, ferns and more. |
+| 📔 | **Leaf journal** | Past leaf scans for each plant. |
 | 🔌 | **One-command Pi setup** | A pairing code links a Pi to a user account. No manual API keys or config files. |
 | 👥 | **Real multi-user accounts** | Every plant, reading and device is scoped to its owner and covered by tests. |
 | ☁️ | **Cloud database** | Data is stored in **Turso (libSQL)**, so it survives redeploys and restarts. |
@@ -317,7 +323,7 @@ Without any AI key the app still works fully and returns clearly marked **demo**
 
 ## Health score
 
-Each reading is compared with a healthy range. The score starts at 100 and loses points in proportion to how far a value is outside its range, and it never drops below 20.
+Each reading is compared with a healthy range for the selected plant type (the table shows the general houseplant type). The score starts at 100 and loses points in proportion to how far a value is outside its range, and it never drops below 20.
 
 | Metric | Healthy range |
 |---|---|
@@ -370,10 +376,15 @@ All endpoints are under `/api`. Browser calls use an HttpOnly session cookie. De
 |---|---|---|
 | `GET` | `/plants` | List the user's plants with current status. |
 | `GET` | `/plants/:id` | One plant. |
-| `PUT` | `/plants/:id/settings` | Rename the plant, toggle auto-watering and set the dry threshold (10 to 60 %). |
+| `PUT` | `/plants/:id/settings` | Rename the plant, set its type, toggle auto-watering and set the dry threshold (10 to 60 %). |
 | `DELETE` | `/plants/:id` | Remove a plant. |
 | `GET` | `/plants/:id/readings` | Reading history (up to 500). |
 | `POST` | `/plants/:id/water` | Queue a manual watering. |
+| `GET` | `/plants/:id/insights` | Forecast, alerts and care plan. |
+| `GET` | `/plants/:id/history?range=24h\|7d\|30d` | Averaged trend points and statistics. |
+| `GET` | `/plants/:id/export.csv` | Newest 20,000 readings as CSV. |
+| `GET` | `/plants/:id/scans` | Last 20 leaf scans. |
+| `POST` | `/plants/:id/resume` | Clear the pump failsafe. |
 | `POST` | `/plants/:id/refill` | Mark the water tank as refilled. |
 | `GET` | `/plants/:id/watering` | Watering history. |
 
@@ -465,9 +476,9 @@ Honest notes, so nothing surprises you:
 
 - [ ] Email verification and password reset
 - [ ] Push notifications for low water and disease alerts
-- [ ] Historical charts and CSV export
+- [x] Historical charts and CSV export
 - [ ] Automatic pruning of old readings
-- [ ] Multiple sensor profiles per plant species
+- [x] Sensor profiles per plant type
 - [ ] Admin panel
 
 Ideas and pull requests are welcome.

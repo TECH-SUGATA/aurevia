@@ -59,6 +59,21 @@ const SCHEMA = [
   )`,
 ];
 
+// Columns added after the first release. Safe to run on every start.
+const COLUMNS = [
+  ['plants', 'safety_pause', 'INTEGER NOT NULL DEFAULT 0'],
+  ['plants', 'dry_fails', 'INTEGER NOT NULL DEFAULT 0'],
+  ['plants', 'check_moisture', 'REAL'],
+];
+async function migrate(client) {
+  for (const [table, column, type] of COLUMNS) {
+    const info = await client.execute(`PRAGMA table_info(${table})`);
+    if (info.rows.some((r) => r.name === column)) continue;
+    try { await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); }
+    catch (e) { if (!/duplicate column/i.test(e.message)) throw e; }
+  }
+}
+
 function toObj(columns, row) {
   const o = {};
   columns.forEach((c, i) => { o[c] = row[i]; });
@@ -92,6 +107,7 @@ export async function openDb(file) {
   }
 
   await client.batch(SCHEMA, 'write');
+  await migrate(client);
 
   return {
     client,
