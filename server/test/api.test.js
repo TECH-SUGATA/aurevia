@@ -222,3 +222,17 @@ test('chat asks the light model first with minimal thinking', async () => {
     assert.deepEqual(calls[0].body.generationConfig, { maxOutputTokens: 2000, thinkingConfig: { thinkingLevel: 'minimal' } });
   } finally { globalThis.fetch = real; delete process.env.GEMINI_API_KEY; }
 });
+
+test('users can delete only their own scans', async () => {
+  const a = client(), b = client();
+  await a('/auth/signup', 'POST', { email: 'del1@x.com', password: 'password1' });
+  await b('/auth/signup', 'POST', { email: 'del2@x.com', password: 'password1' });
+  const scan = (u) => u('/scan', 'POST', { image_base64: 'abc', media_type: 'image/jpeg' });
+  const one = (await scan(a)).data.id; await scan(a); await scan(b);
+  assert.equal((await b(`/scans/${one}`, 'DELETE')).status, 404);
+  assert.equal((await a(`/scans/${one}`, 'DELETE')).status, 204);
+  assert.equal((await a('/scans')).data.length, 1);
+  assert.equal((await a('/scans', 'DELETE')).status, 204);
+  assert.equal((await a('/scans')).data.length, 0);
+  assert.equal((await b('/scans')).data.length, 1);
+});

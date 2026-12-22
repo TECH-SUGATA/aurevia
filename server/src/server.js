@@ -345,6 +345,16 @@ export function createApp(db, { sender = defaultSender() } = {}) {
     res.json(await db.prepare('SELECT s.id, s.diagnosis, s.confidence, s.advice, s.severity, s.created_at, p.name AS plant_name FROM scans s LEFT JOIN plants p ON p.id = s.plant_id WHERE s.user_id = ? ORDER BY s.id DESC LIMIT 20').all(req.user.id));
   }));
 
+  app.delete('/api/scans/:id', requireUser, ah(async (req, res) => {
+    const r = await db.prepare('DELETE FROM scans WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.user.id);
+    return r.changes ? res.status(204).end() : bad(res, 'Scan not found', 404);
+  }));
+
+  app.delete('/api/scans', requireUser, ah(async (req, res) => {
+    await db.prepare('DELETE FROM scans WHERE user_id = ?').run(req.user.id);
+    res.status(204).end();
+  }));
+
   // Clear the pump failsafe after the user has checked the hardware.
   app.post('/api/plants/:id/resume', requireUser, withPlant, ah(async (req, res) => {
     await db.prepare('UPDATE plants SET safety_pause = 0, dry_fails = 0, check_moisture = NULL WHERE id = ?').run(req.plant.id);

@@ -391,6 +391,8 @@ All endpoints are under `/api`. Browser calls use an HttpOnly session cookie. De
 | `GET` | `/plants/:id/history?range=24h\|7d\|30d` | Averaged trend points and statistics. |
 | `GET` | `/plants/:id/export.csv` | Newest 20,000 readings as CSV. |
 | `GET` | `/plants/:id/scans` | Last 20 leaf scans. |
+| `GET` | `/scans` | Your last 20 leaf scans. |
+| `DELETE` | `/scans/:id`, `/scans` | Delete one scan, or all of your scans. |
 | `POST` | `/plants/:id/resume` | Clear the pump failsafe. |
 | `POST` | `/plants/:id/refill` | Mark the water tank as refilled. |
 | `GET` | `/plants/:id/watering` | Watering history. |

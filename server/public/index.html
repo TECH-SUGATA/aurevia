@@ -152,6 +152,8 @@ a.btn{display:block;text-align:center;text-decoration:none}
 .ask .mic{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px;cursor:pointer;font-size:18px}.ask .mic.on{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,transparent)}
 .ask .mic[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.page.on{animation:none}}
+.del{flex:none;align-self:center;width:38px;height:38px;border:0;border-radius:12px;background:none;color:var(--mute);cursor:pointer;display:grid;place-items:center}
+.del:hover,.del:focus-visible{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
 .sec{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:30px 0 -4px}
 </style>
 </head>
@@ -274,7 +276,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
   <div class="two"><button class="btn" id="camopen">📷 Open camera</button><button class="btn ghost" id="pick">Choose photo</button></div>
   <div class="banner" id="serr" role="alert" hidden style="margin-top:12px"></div>
   <div class="card" id="res" style="display:none"></div>
-  <div class="card"><h2>Leaf journal</h2><ul class="log" id="journal"><li>Your past scans appear here.</li></ul></div>
+  <div class="card"><div class="row"><h2 style="margin:0">Leaf journal</h2><button class="pill bad" id="clearscans" style="border:0;cursor:pointer" hidden>Clear all</button></div><ul class="log" id="journal"><li>Your past scans appear here.</li></ul></div>
   
 </section>
 
@@ -443,8 +445,17 @@ async function loadHistory(quiet){
 async function loadJournal(){
  if(!user)return;
  try{const l=await call('/scans'),t=thumbs();
-  $('#journal').innerHTML=l.length?l.map(x=>`<li>${/^data:image\/jpeg;base64,/.test(t[x.id]||'')?`<img class="thumb" src="${t[x.id]}" alt="">`:'<div class="thumb">🍃</div>'}<div style="flex:1"><b>${esc(x.diagnosis)}</b><div class="lbl">${when(x.created_at)}${x.plant_name?' · '+esc(x.plant_name):''}</div><div class="lbl">${esc(x.advice)}</div></div>${x.severity&&x.severity!=='none'?`<span class="pill warn">${esc(x.severity)}</span>`:''}</li>`).join(''):'<li>No scans yet. Take your first leaf photo.</li>';
+  $('#journal').innerHTML=l.length?l.map(x=>`<li>${/^data:image\/jpeg;base64,/.test(t[x.id]||'')?`<img class="thumb" src="${t[x.id]}" alt="">`:'<div class="thumb">🍃</div>'}<div style="flex:1"><b>${esc(x.diagnosis)}</b><div class="lbl">${when(x.created_at)}${x.plant_name?' · '+esc(x.plant_name):''}</div><div class="lbl">${esc(x.advice)}</div></div>${x.severity&&x.severity!=='none'?`<span class="pill warn">${esc(x.severity)}</span>`:''}<button class="del" data-del="${Number(x.id)}" aria-label="Delete this scan" title="Delete"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></li>`).join(''):'<li>No scans yet. Take your first leaf photo.</li>';
+  $('#clearscans').hidden=!l.length;
+  $$('[data-del]').forEach(b=>b.onclick=()=>removeScans(b.dataset.del));
  }catch(e){}}
+async function removeScans(id){
+ if(!confirm(id?'Delete this scan?':'Delete ALL scans in your journal? This cannot be undone.'))return;
+ try{await call(id?'/scans/'+id:'/scans','DELETE');
+  try{const t=id?thumbs():{};delete t[id];localStorage.setItem(thumbKey(),JSON.stringify(t));}catch(e){}
+  toast(id?'Scan deleted':'Journal cleared');insightFor=null;await loadJournal();
+ }catch(e){toast(e.message);}}
+$('#clearscans').onclick=()=>removeScans();
 $$('#rng button').forEach(b=>b.onclick=()=>{$$('#rng button').forEach(x=>x.classList.remove('on'));b.classList.add('on');range=b.dataset.r;loadHistory();});
 $('#ptype').onchange=e=>{if(pid)act(()=>call('/plants/'+pid+'/settings','PUT',{species:e.target.value}),'Plant type saved');};
 $('#wb').oninput=e=>{$('#wbv').textContent=e.target.value;};
