@@ -76,6 +76,9 @@ It is a complete, multi-user product rather than a single-device demo. Anyone ca
 | 📊 | **Trends and export** | 24 hour, 7 day and 30 day charts, plus CSV download of recent readings. |
 | 🌵 | **Plant types** | Healthy ranges and watering threshold for succulents, herbs, ferns and more. |
 | 🔔 | **Push notifications** | Optional alerts for a low tank, paused watering, dry soil that needs you, or an offline Pi. Needs VAPID keys. |
+| 📷 | **In-app camera** | Capture a leaf with a framing guide, or choose a photo. Photos are resized before upload. |
+| 🪴 | **My garden** | All your plants and their health scores at a glance. |
+| 🎤 | **Voice questions** | Speak to the assistant on browsers that support speech recognition. |
 | 📔 | **Leaf journal** | Past leaf scans for each plant. |
 | 🔌 | **One-command Pi setup** | A pairing code links a Pi to a user account. No manual API keys or config files. |
 | 👥 | **Real multi-user accounts** | Every plant, reading and device is scoped to its owner and covered by tests. |

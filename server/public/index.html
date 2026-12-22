@@ -134,6 +134,24 @@ a.btn{display:block;text-align:center;text-decoration:none}
 .toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90%}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:4px}
+.hero{background:linear-gradient(135deg,#14281F 0%,#1F4D36 100%);color:#EBF1ED}.hero .lbl{color:#B7C9BE}
+.page.on{animation:rise .3s ease both}@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.two .btn{margin:0}
+.cam{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}.cam[hidden]{display:none}
+.cam .view{flex:1;position:relative;overflow:hidden}.cam video{width:100%;height:100%;object-fit:cover}
+.cam .frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(72vw,58vh);aspect-ratio:1;border:3px solid #C8E86B;border-radius:36px;box-shadow:0 0 0 100vmax rgba(0,0,0,.38)}
+.cam .tip{position:absolute;top:calc(18px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;color:#fff;font-weight:600;font-size:14px}
+.cam .ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px))}
+.cam .ctl button{background:none;border:0;color:#fff;font:600 15px inherit;font-family:inherit;cursor:pointer;padding:10px}
+.cam .ctl .shoot{width:74px;height:74px;border-radius:50%;background:#fff;border:5px solid #C8E86B;padding:0}
+.cam button:focus-visible{outline:2px solid #C8E86B}
+.meter{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin:6px 0 14px}.meter i{display:block;height:100%;background:var(--leaf)}
+.steps{padding-left:20px;line-height:1.5;font-size:14px}.steps li{margin-bottom:6px}
+.thumb{width:48px;height:48px;border-radius:12px;object-fit:cover;flex:none;background:var(--line);display:grid;place-items:center}
+.log .garden{cursor:pointer;align-items:center;justify-content:space-between}
+.ask .mic{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px;cursor:pointer;font-size:18px}.ask .mic.on{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,transparent)}
+.ask .mic[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.page.on{animation:none}}
 .sec{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:30px 0 -4px}
 </style>
 </head>
@@ -195,6 +213,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
     <button class="btn" id="cbtn">Connect device</button>
   </div>
   <div class="card" id="ncard" hidden><h2>Notifications</h2><p class="sub" id="nmsg" style="margin:0 0 12px;line-height:1.5">Get told when the tank runs low, watering fails or your Pi goes offline.</p><button class="btn" id="nbtn">Turn on</button><button class="btn ghost" id="ntest" hidden>Send a test</button></div>
+  <div class="card"><h2>Appearance</h2><div class="seg" id="theme" style="margin-top:0"><button data-t="">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div></div>
   <div class="card"><h2>Your devices</h2><ul class="log" id="dlist"></ul></div>
   <button class="btn ghost" data-go="about" style="margin-top:14px">About the project</button>
   <button class="btn ghost" data-go="devs">Developer</button>
@@ -220,6 +239,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
 <section class="page" id="home">
   <div class="row"><div><h1 id="pn">Your plant</h1><p class="sub" id="ps">Waiting for data</p></div><span class="pill" id="hpill">–</span></div>
   <select class="sel" id="psel" aria-label="Choose plant" hidden></select>
+  <div class="card" id="garden" hidden><h2>My garden</h2><ul class="log" id="glist"></ul></div>
   <div class="card hero">
     <div class="ring"><svg viewBox="0 0 120 120" width="112" height="112"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="12"/><circle id="ringc" cx="60" cy="60" r="50" fill="none" stroke="var(--lime)" stroke-width="12" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="50" transform="rotate(-90 60 60)" style="transition:stroke-dashoffset .8s"/></svg><b id="score">84</b></div>
     <div><div style="font-weight:600;font-size:18px" id="hmsg">Loading…</div><p class="lbl" style="margin-top:6px" id="hsub">All readings are in the healthy range.</p><div class="fc" id="fc" hidden></div></div>
@@ -250,7 +270,9 @@ a.btn{display:block;text-align:center;text-decoration:none}
 
 <section class="page" id="scan">
   <h1>Check a leaf</h1><p class="sub">Take or upload a photo to look for disease.</p>
-  <label class="drop" id="drop"><input type="file" accept="image/*" id="file" hidden><div id="dz"><div style="font-size:34px">🍃</div><div style="font-weight:600;margin-top:6px">Add a leaf photo</div><div class="lbl">Fill the frame with one leaf</div></div></label>
+  <label class="drop" id="drop"><input type="file" accept="image/*" id="file" hidden><input type="file" accept="image/*" capture="environment" id="nativecam" hidden><div id="dz"><div style="font-size:34px">🍃</div><div style="font-weight:600;margin-top:6px">Add a leaf photo</div><div class="lbl">Fill the frame with one leaf</div></div></label>
+  <div class="two"><button class="btn" id="camopen">📷 Open camera</button><button class="btn ghost" id="pick">Choose photo</button></div>
+  <div class="banner" id="serr" role="alert" hidden style="margin-top:12px"></div>
   <div class="card" id="res" style="display:none"></div>
   <div class="card"><h2>Leaf journal</h2><ul class="log" id="journal"><li>Your past scans appear here.</li></ul></div>
   
@@ -269,10 +291,14 @@ a.btn{display:block;text-align:center;text-decoration:none}
   <h1>Ask Aurevia</h1><p class="sub">Plant advice based on live readings.</p>
   <div class="chips" id="chips"><button>Why are leaves yellow?</button><button>How often to water?</button><button>Is the pH okay?</button></div>
   <div class="chat" id="chat"><div class="msg">Hi! Ask me anything about your plant.</div></div>
-  <div class="ask"><input id="q" placeholder="Ask about your plant" aria-label="Ask a question"><button class="btn" id="send">Send</button></div>
+  <div class="ask"><button type="button" class="mic" id="mic" aria-label="Speak your question" aria-pressed="false" hidden>🎤</button><input id="q" placeholder="Ask about your plant" aria-label="Ask a question"><button class="btn" id="send">Send</button></div>
 </section>
 
 </main>
+<div class="cam" id="cam" role="dialog" aria-modal="true" aria-label="Camera" hidden>
+  <div class="view"><video id="video" autoplay playsinline muted></video><div class="frame"></div><div class="tip">Place one leaf inside the frame</div></div>
+  <div class="ctl"><button id="camclose">Cancel</button><button class="shoot" id="shoot" aria-label="Take photo"></button><button id="flip">Switch</button></div>
+</div>
 <nav id="nav">
   <button class="on" data-p="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Home</button>
   <button data-p="sensors"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Sensors</button>
@@ -307,6 +333,7 @@ const DEFAULTS=Object.fromEntries(Object.entries(cfg).map(([k,c])=>[k,{lo:c.lo,h
 /* ---------- navigation ---------- */
 function go(id){
  if(PROTECTED.includes(id)&&!user)id='auth';
+ if(id!=='scan')stopCamera();
  $$('#nav button,.page').forEach(x=>x.classList.remove('on'));$('#'+id).classList.add('on');
  const t=(id==='devs'||id==='about')?'me':id,b=$(`#nav button[data-p="${t}"]`);if(b)b.classList.add('on');
  $('#app').classList.toggle('land',id==='landing'||id==='auth');
@@ -341,7 +368,8 @@ $('#abtn').onclick=async()=>{
  }catch(e){showErr('#aerr',e.message);}};
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#abtn').click();};
 $('#logout').onclick=async()=>{await dropPush().catch(()=>{});try{await call('/auth/logout','POST')}catch(e){}user=null;plant=null;plants=[];readings=[];pid=null;history=[];hist=null;insightFor=null;
- $('#chat').innerHTML='<div class="msg">Hi! Ask me anything about your plant.</div>';$('#res').style.display='none';$('#journal').innerHTML='';$('#tasks').innerHTML='';$('#fc').hidden=true;go('landing');};
+ $('#chat').innerHTML='<div class="msg">Hi! Ask me anything about your plant.</div>';$('#res').style.display='none';scanRun++;stopCamera();$('#glist').innerHTML='';$('#glist').dataset.html='';$('#garden').hidden=true;
+ $('#dz').innerHTML=DZ;$('#journal').innerHTML='';$('#tasks').innerHTML='';$('#fc').hidden=true;go('landing');};
 async function afterLogin(){$('#who').textContent=user.email;await load();}
 
 /* ---------- data ---------- */
@@ -365,8 +393,9 @@ function render(){
  if(plant){$('#csv').href=API+'/plants/'+pid+'/export.csv';$('#wbv').textContent=plant.water_below;
   if(document.activeElement!==$('#wb'))$('#wb').value=plant.water_below;
   if(document.activeElement!==$('#ptype'))$('#ptype').value=profiles[plant.species]?plant.species:'general';}
+ renderGarden();
  const sel=$('#psel'),sig=plants.map(p=>p.id+p.name).join('|')+pid;
- sel.hidden=plants.length<2;
+ sel.hidden=true; // the My garden list replaces this picker
  if(plants.length>1&&sel.dataset.sig!==sig){sel.dataset.sig=sig;sel.innerHTML=plants.map(p=>`<option value="${p.id}"${p.id===pid?' selected':''}>${esc(p.name)}</option>`).join('');}
  if(!plant){
   $('#pn').textContent='No plant yet';$('#ps').textContent='Connect your Raspberry Pi to begin';
@@ -393,7 +422,8 @@ function render(){
   $('#score').textContent='–';$('#ringc').style.strokeDashoffset=314;$('#hpill').textContent='–';$('#hpill').className='pill';}
  drawChart();
 }
-$('#psel').onchange=e=>{pid=Number(e.target.value);hist=null;load().then(()=>{loadHistory();loadJournal();loadWater();});};
+function choosePlant(id){pid=id;hist=null;try{localStorage.setItem('aurevia_pid',id)}catch(e){}$('#psel').value=id;load().then(()=>{loadHistory();loadWater();});}
+$('#psel').onchange=e=>choosePlant(Number(e.target.value));
 
 /* ---------- insights, trends, journal ---------- */
 const when=t=>new Date(t.replace(' ','T')+'Z').toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -411,9 +441,9 @@ async function loadHistory(quiet){
  const want=pid+range;
  try{const d=await call('/plants/'+pid+'/history?range='+range);if(want===pid+range){hist=d;drawChart();}}catch(e){}}
 async function loadJournal(){
- if(!pid){$('#journal').innerHTML='<li>Your past scans appear here.</li>';return;}
- try{const l=await call('/plants/'+pid+'/scans');
-  $('#journal').innerHTML=l.length?l.map(x=>`<li><div style="flex:1"><b>${esc(x.diagnosis)}</b><div class="lbl">${when(x.created_at)} · ${esc(x.advice)}</div></div>${x.severity&&x.severity!=='none'?`<span class="pill warn">${esc(x.severity)}</span>`:''}</li>`).join(''):'<li>No scans yet.</li>';
+ if(!user)return;
+ try{const l=await call('/scans'),t=thumbs();
+  $('#journal').innerHTML=l.length?l.map(x=>`<li>${/^data:image\/jpeg;base64,/.test(t[x.id]||'')?`<img class="thumb" src="${t[x.id]}" alt="">`:'<div class="thumb">🍃</div>'}<div style="flex:1"><b>${esc(x.diagnosis)}</b><div class="lbl">${when(x.created_at)}${x.plant_name?' · '+esc(x.plant_name):''}</div><div class="lbl">${esc(x.advice)}</div></div>${x.severity&&x.severity!=='none'?`<span class="pill warn">${esc(x.severity)}</span>`:''}</li>`).join(''):'<li>No scans yet. Take your first leaf photo.</li>';
  }catch(e){}}
 $$('#rng button').forEach(b=>b.onclick=()=>{$$('#rng button').forEach(x=>x.classList.remove('on'));b.classList.add('on');range=b.dataset.r;loadHistory();});
 $('#ptype').onchange=e=>{if(pid)act(()=>call('/plants/'+pid+'/settings','PUT',{species:e.target.value}),'Plant type saved');};
@@ -490,15 +520,77 @@ $('#nbtn').onclick=async()=>{try{
 $('#ntest').onclick=()=>call('/push/test','POST').then(()=>toast('Test sent')).catch(e=>toast(e.message));
 
 /* ---------- leaf scan ---------- */
-const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>no(new Error('Could not read the image'));r.readAsDataURL(f);});
-$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
- $('#dz').innerHTML=`<img src="${URL.createObjectURL(f)}" alt="Your leaf photo">`;
- const r=$('#res');r.style.display='block';r.innerHTML='<p class="sub">Analyzing…</p>';
- try{const x=await call('/scan','POST',{image_base64:await b64(f),media_type:f.type,plant_id:pid});
-  loadJournal();
-  const bad=x.confidence>0&&x.severity!=='none';
-  r.innerHTML=`<div class="row"><h2 style="margin:0">${esc(x.diagnosis)}</h2>${x.confidence>0?`<span class="pill ${bad?'warn':''}">${Math.round(x.confidence)}% sure</span>`:''}</div><p class="sub" style="line-height:1.5">${esc(x.advice)}</p>${x.demo?'<p class="note">Demo answer. The server owner can add an AI key for real diagnoses.</p>':''}`;
- }catch(err){r.innerHTML=`<p class="sub" style="color:var(--bad)">${esc(err.message)}</p>`;}};
+const DZ=$('#dz').innerHTML;let stream=null,facing='environment',camRun=0,scanRun=0,lastScan=null;
+const thumbKey=()=>'aurevia_thumbs_'+(user?user.id:'');
+function thumbs(){try{return JSON.parse(localStorage.getItem(thumbKey()))||{}}catch(e){return {}}}
+function saveThumb(id,url){try{const t=thumbs();t[id]=url;Object.keys(t).sort((a,b)=>b-a).slice(20).forEach(k=>delete t[k]);localStorage.setItem(thumbKey(),JSON.stringify(t));}catch(e){}}
+
+// Shrink big phone photos before upload: faster, cheaper, and within hosting request limits.
+function shrink(source,w,h,max){const k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');
+ c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(source,0,0,c.width,c.height);return c;}
+const loadImage=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{URL.revokeObjectURL(u);ok(img)};img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('This photo format is not supported. Try a JPEG or PNG.'))};img.src=u;});
+
+async function analyse(canvas){
+ const run=++scanRun,url=canvas.toDataURL('image/jpeg',.85),r=$('#res');showErr('#serr','');
+ $('#dz').innerHTML=`<img src="${url}" alt="Your leaf photo">`;
+ r.style.display='block';r.innerHTML='<p class="sub">Analyzing your leaf…</p>';
+ try{const x=await call('/scan','POST',{image_base64:url.split(',')[1],media_type:'image/jpeg',plant_id:pid});
+  if(x.id)saveThumb(x.id,shrink(canvas,canvas.width,canvas.height,96).toDataURL('image/jpeg',.7));
+  loadJournal();if(run!==scanRun||!user)return;showResult(x);
+ }catch(e){if(run===scanRun&&user)r.innerHTML=`<p class="sub" style="color:var(--bad)">${esc(e.message)}</p>`;}}
+
+function showResult(x){
+ lastScan=x;const sure=Math.round(Number(x.confidence)||0),sick=sure>0&&x.severity&&x.severity!=='none';
+ const steps=String(x.advice||'').split(/(?<=[.!?])\s+/).filter(Boolean);
+ $('#res').innerHTML=`<div class="row"><h2 style="margin:0">${esc(x.diagnosis)}</h2>${sure?`<span class="pill ${sick?(x.severity==='severe'?'bad':'warn'):''}">${esc(sick?x.severity:'healthy')}</span>`:''}</div>
+  ${sure?`<p class="lbl" style="margin-top:12px">AI confidence ${sure}%</p><div class="meter"><i style="width:${Math.min(sure,100)}%"></i></div>`:''}
+  <h2 style="margin-top:12px">What to do</h2><ol class="steps">${steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>
+  ${x.demo?'<p class="note">Demo answer. The server owner can add an AI key for real diagnoses.</p>':''}
+  <div class="two"><button class="btn" id="follow">Ask about this</button><button class="btn ghost" id="share">Share</button></div>`;
+ $('#follow').onclick=()=>{go('ask');say(('My leaf scan says: '+lastScan.diagnosis+'. What should I do next?').slice(0,500));};
+ $('#share').onclick=async()=>{const text='Aurevia leaf check: '+lastScan.diagnosis+'\n'+lastScan.advice;
+  try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('Result copied');}}catch(e){}};}
+
+async function pickFile(e){const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const img=await loadImage(f);await analyse(shrink(img,img.naturalWidth,img.naturalHeight,1280));}catch(err){showErr('#serr',err.message);}}
+$('#file').onchange=pickFile;$('#nativecam').onchange=pickFile;
+$('#pick').onclick=()=>$('#file').click();
+
+function stopCamera(){camRun++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;$('#cam').hidden=true;}
+async function startCamera(){
+ showErr('#serr','');
+ if(!navigator.mediaDevices?.getUserMedia)return $('#nativecam').click();
+ stopCamera();const run=camRun;$('#cam').hidden=false;$('#shoot').disabled=true;
+ try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  if(run!==camRun)return s.getTracks().forEach(t=>t.stop()); // closed while waiting for permission
+  stream=s;$('#video').srcObject=s;$('#shoot').disabled=false;$('#shoot').focus();
+  const n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length;
+  $('#flip').style.visibility=n>1?'visible':'hidden';
+ }catch(e){if(run!==camRun)return;stopCamera();
+  showErr('#serr',e.name==='NotAllowedError'?'Camera access is blocked. Allow it from the icon next to the address bar, or choose a photo.':e.name==='NotFoundError'?'No camera found on this device. Choose a photo instead.':'Could not start the camera. Choose a photo instead.');}}
+$('#camopen').onclick=startCamera;$('#camclose').onclick=stopCamera;
+$('#flip').onclick=()=>{facing=facing==='environment'?'user':'environment';startCamera();};
+$('#shoot').onclick=()=>{const v=$('#video');if(!v.videoWidth)return;const c=shrink(v,v.videoWidth,v.videoHeight,1280);stopCamera();analyse(c);};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cam').hidden)stopCamera();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('#cam').hidden)stopCamera();});
+
+/* ---------- voice, theme, garden ---------- */
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(Speech){const rec=new Speech();let on=false;$('#mic').hidden=false;
+ const mark=v=>{on=v;$('#mic').classList.toggle('on',v);$('#mic').setAttribute('aria-pressed',v);};
+ rec.onresult=e=>{$('#q').value=e.results[0][0].transcript;};rec.onend=()=>mark(false);
+ rec.onerror=e=>{mark(false);if(e.error==='not-allowed')toast('Microphone access is blocked');};
+ $('#mic').onclick=()=>{if(on)return rec.stop();try{rec.start();mark(true);}catch(e){}};}
+function setTheme(t){if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
+ $$('#theme button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));try{localStorage.setItem('aurevia_theme',t)}catch(e){}}
+$$('#theme button').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+try{setTheme(localStorage.getItem('aurevia_theme')||'')}catch(e){setTheme('')}
+function renderGarden(){
+ $('#garden').hidden=plants.length<2;if(plants.length<2)return;
+ const html=plants.map(p=>{const h=p.health;return `<li class="garden" tabindex="0" role="button" data-id="${p.id}" aria-current="${p.id===pid}"><div><b>${esc(p.name)}</b><div class="lbl">${p.device_online?'Online':'Offline'}${p.latest?' · moisture '+Math.round(p.latest.moisture)+'%':''}</div></div><span class="pill ${!h?'':h.label==='thriving'?'':h.label==='needs_care'?'warn':'bad'}">${h?h.score:'–'}</span></li>`}).join('');
+ if($('#glist').dataset.html===html)return;$('#glist').dataset.html=html;$('#glist').innerHTML=html;
+ $$('#glist li').forEach(li=>{li.onclick=()=>choosePlant(Number(li.dataset.id));li.onkeydown=e=>{if(e.key==='Enter')li.click();};});}
 
 /* ---------- chat ---------- */
 let busy=false;

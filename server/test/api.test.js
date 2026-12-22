@@ -199,3 +199,14 @@ test('push: a Pi that stops reporting is announced', async () => {
   await app.locals.checkOffline(); await app.locals.checkOffline();
   assert.deepEqual(sent.map((m) => m.tag), [`${id}-offline`]);
 });
+
+test('scan list covers scans without a plant and stays private', async () => {
+  const a = client(), b = client();
+  await a('/auth/signup', 'POST', { email: 'scan1@x.com', password: 'password1' });
+  await b('/auth/signup', 'POST', { email: 'scan2@x.com', password: 'password1' });
+  const made = await a('/scan', 'POST', { image_base64: 'abc', media_type: 'image/jpeg' });
+  assert.ok(made.data.id > 0);
+  assert.deepEqual((await a('/scans')).data.map((s) => s.id), [made.data.id]);
+  assert.equal((await b('/scans')).data.length, 0);
+  assert.equal((await client()('/scans')).status, 401);
+});

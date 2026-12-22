@@ -340,6 +340,11 @@ export function createApp(db, { sender = defaultSender() } = {}) {
     res.json(await db.prepare('SELECT diagnosis, confidence, advice, severity, created_at FROM scans WHERE plant_id = ? AND user_id = ? ORDER BY id DESC LIMIT 20').all(req.plant.id, req.user.id));
   }));
 
+  // Every scan of the logged-in user, including ones made before a plant was connected.
+  app.get('/api/scans', requireUser, ah(async (req, res) => {
+    res.json(await db.prepare('SELECT s.id, s.diagnosis, s.confidence, s.advice, s.severity, s.created_at, p.name AS plant_name FROM scans s LEFT JOIN plants p ON p.id = s.plant_id WHERE s.user_id = ? ORDER BY s.id DESC LIMIT 20').all(req.user.id));
+  }));
+
   // Clear the pump failsafe after the user has checked the hardware.
   app.post('/api/plants/:id/resume', requireUser, withPlant, ah(async (req, res) => {
     await db.prepare('UPDATE plants SET safety_pause = 0, dry_fails = 0, check_moisture = NULL WHERE id = ?').run(req.plant.id);
@@ -381,8 +386,8 @@ export function createApp(db, { sender = defaultSender() } = {}) {
     try {
       const plant = await ownedPlant(req);
       const r = await diagnoseLeaf({ image_base64, media_type, plant });
-      await db.prepare('INSERT INTO scans (user_id, plant_id, diagnosis, confidence, advice, severity) VALUES (?,?,?,?,?,?)').run(req.user.id, plant?.id ?? null, String(r.diagnosis), num(r.confidence), String(r.advice ?? ''), String(r.severity ?? ''));
-      res.json(r);
+      const saved = await db.prepare('INSERT INTO scans (user_id, plant_id, diagnosis, confidence, advice, severity) VALUES (?,?,?,?,?,?)').run(req.user.id, plant?.id ?? null, String(r.diagnosis), num(r.confidence), String(r.advice ?? ''), String(r.severity ?? ''));
+      res.json({ ...r, id: saved.lastInsertRowid });
     } catch (e) { console.error(e); bad(res, 'Diagnosis failed. Please try again.', 502); }
   });
 
