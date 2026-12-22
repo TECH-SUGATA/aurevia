@@ -1,5 +1,5 @@
 // Caches the app shell so Aurevia opens instantly. Live data (/api) is never cached.
-const CACHE = 'aurevia-v3';
+const CACHE = 'aurevia-v4';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -17,4 +17,13 @@ self.addEventListener('fetch', (e) => {
     const net = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
     return hit || net;
   }));
+});
+
+self.addEventListener('push', (e) => {
+  const d = e.data?.json() || {};
+  e.waitUntil(self.registration.showNotification(d.title || 'Aurevia', { body: d.body, tag: d.tag, icon: '/icon-192.png' }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((ws) => (ws[0] ? ws[0].focus() : self.clients.openWindow('/#home'))));
 });

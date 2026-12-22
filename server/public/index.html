@@ -88,6 +88,7 @@ nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;st
 .ct{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ct a{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none}
 .ct a:hover{border-color:var(--leaf);color:var(--leaf)}.ct a:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero{background:#1E3A2B;color:#E6F0E9}:root:not([data-theme="light"]) .hero .lbl{color:#B7C9BE}}
 @media(min-width:760px){
 #app{max-width:1120px;flex-direction:row-reverse}
 nav{flex-direction:column;justify-content:flex-start;width:210px;border-top:0;border-right:1px solid var(--line);background:transparent;padding:28px 10px;gap:4px}
@@ -130,12 +131,16 @@ main{padding:34px 36px}
 .fc{margin-top:8px;font-weight:600;font-size:13px;color:var(--lime)}
 input[type=range]{width:100%;accent-color:var(--leaf);margin-top:10px}
 a.btn{display:block;text-align:center;text-decoration:none}
+.toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90%}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:4px}
 .sec{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:30px 0 -4px}
 </style>
 </head>
 <body>
 <div id="app" class="land">
 <main>
+<div class="toast" id="toast" role="status"></div>
 <div class="banner" id="off" role="alert" hidden>Cannot reach the Aurevia server. Check that it is running.</div>
 
 <section class="page on" id="landing">
@@ -189,6 +194,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
     <div class="banner" id="cerr" role="alert" hidden></div>
     <button class="btn" id="cbtn">Connect device</button>
   </div>
+  <div class="card" id="ncard" hidden><h2>Notifications</h2><p class="sub" id="nmsg" style="margin:0 0 12px;line-height:1.5">Get told when the tank runs low, watering fails or your Pi goes offline.</p><button class="btn" id="nbtn">Turn on</button><button class="btn ghost" id="ntest" hidden>Send a test</button></div>
   <div class="card"><h2>Your devices</h2><ul class="log" id="dlist"></ul></div>
   <button class="btn ghost" data-go="about" style="margin-top:14px">About the project</button>
   <button class="btn ghost" data-go="devs">Developer</button>
@@ -235,7 +241,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
   <div class="seg" id="seg"><button class="on" data-k="m">Moisture</button><button data-k="t">Temperature</button><button data-k="p">pH</button></div>
   <div class="seg" id="rng"><button class="on" data-r="">Live</button><button data-r="24h">24 h</button><button data-r="7d">7 days</button><button data-r="30d">30 days</button></div>
   <div class="card"><div class="row"><div><div class="lbl" id="sl">Soil moisture</div><div class="big"><span id="sv">62</span><small id="su">%</small></div></div><span class="pill" id="sp">Optimal</span></div>
-    <svg id="chart" viewBox="0 0 300 140" width="100%" height="140" preserveAspectRatio="none" style="margin-top:10px"></svg>
+    <svg id="chart" viewBox="0 0 300 140" width="100%" height="140" preserveAspectRatio="none" style="margin-top:10px"></svg><div class="axis"><span id="ax0"></span><span id="ax1"></span></div>
     <p class="lbl" id="sr" style="margin-top:8px">Healthy range 45–70%</p>
     <div id="hist" hidden><div class="stats"><div><span class="lbl">Lowest</span><b id="smin">–</b></div><div><span class="lbl">Average</span><b id="savg">–</b></div><div><span class="lbl">Highest</span><b id="smax">–</b></div></div><p class="note" id="swat"></p></div></div>
   <div class="card"><h2>What this means</h2><p class="sub" id="sx" style="margin-top:0;line-height:1.5"></p></div>
@@ -285,7 +291,7 @@ const KEYS={m:'moisture',t:'temperature',p:'ph'};
 const cfg={m:{l:'Soil moisture',u:'%',lo:45,hi:70,min:20,max:90,d:0,x:'Moisture shows how much water the roots can reach. Below the range the leaves droop; above it the roots can rot.'},
 t:{l:'Temperature',u:'°C',lo:18,hi:28,min:10,max:35,d:1,x:'Most houseplants like steady warmth. Keep the plant away from cold drafts and direct heater air.'},
 p:{l:'Soil pH',u:'',lo:5.8,hi:7,min:4.5,max:8,d:1,x:'pH controls which nutrients the plant can take up. Slightly acidic soil suits most houseplants.'}};
-let range='',hist=null,insightAt=0,insightFor=null,profiles={},repo=null,user=null,cur='m',plants=[],plant=null,readings=[],pid=null,history=[],mode='login';
+let pushKey=null,toastT,histAt=0,range='',hist=null,insightAt=0,insightFor=null,profiles={},repo=null,user=null,cur='m',plants=[],plant=null,readings=[],pid=null,history=[],mode='login';
 try{pid=Number(localStorage.getItem('aurevia_pid'))||null}catch(e){}
 
 async function call(path,method='GET',body){
@@ -305,7 +311,7 @@ function go(id){
  const t=(id==='devs'||id==='about')?'me':id,b=$(`#nav button[data-p="${t}"]`);if(b)b.classList.add('on');
  $('#app').classList.toggle('land',id==='landing'||id==='auth');
  $('main').scrollTop=0;
- if(id==='water')loadWater();if(id==='me')loadMe();if(id==='scan')loadJournal();if(id==='sensors')loadHistory();
+ if(id==='water')loadWater();if(id==='me'){loadMe();paintPush().catch(()=>{});}if(id==='scan')loadJournal();if(id==='sensors')loadHistory();
  if(location.hash!=='#'+id){try{location.hash=id}catch(e){}}
 }
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -334,7 +340,7 @@ $('#abtn').onclick=async()=>{
   await afterLogin();go(plants.length?'home':'me');
  }catch(e){showErr('#aerr',e.message);}};
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#abtn').click();};
-$('#logout').onclick=async()=>{try{await call('/auth/logout','POST')}catch(e){}user=null;plant=null;plants=[];readings=[];pid=null;history=[];hist=null;insightFor=null;
+$('#logout').onclick=async()=>{await dropPush().catch(()=>{});try{await call('/auth/logout','POST')}catch(e){}user=null;plant=null;plants=[];readings=[];pid=null;history=[];hist=null;insightFor=null;
  $('#chat').innerHTML='<div class="msg">Hi! Ask me anything about your plant.</div>';$('#res').style.display='none';$('#journal').innerHTML='';$('#tasks').innerHTML='';$('#fc').hidden=true;go('landing');};
 async function afterLogin(){$('#who').textContent=user.email;await load();}
 
@@ -347,6 +353,7 @@ async function load(){
   try{if(pid)localStorage.setItem('aurevia_pid',pid)}catch(e){}
   readings=plant?await call('/plants/'+pid+'/readings?limit=30'):[];
   await loadInsights();
+  if(range&&$('#sensors').classList.contains('on')&&Date.now()-histAt>60000)loadHistory(true);
   $('#off').hidden=true;render();
   if($('#me').classList.contains('on'))loadMe();
  }catch(e){if(user){$('#off').textContent=e instanceof TypeError?'Cannot reach the Aurevia server.':e.message;$('#off').hidden=false;}}
@@ -378,7 +385,8 @@ function render(){
   $('#score').textContent=h.score;$('#ringc').style.strokeDashoffset=314*(1-h.score/100);
   const ok=h.label==='thriving',mid=h.label==='needs_care',low=h.status.moisture==='low';
   $('#hpill').textContent=ok?'Thriving':mid?'Needs care':'Stressed';$('#hpill').className='pill '+(ok?'':mid?'warn':'bad');
-  $('#hmsg').textContent=plant.name+(ok?' is happy':mid?' needs attention':' is stressed');
+  const happy=Object.values(h.status).every(v=>v==='optimal');
+  $('#hmsg').textContent=plant.name+(ok?(happy?' is happy':' is doing well'):mid?' needs attention':' is stressed');
   const fine=Object.values(h.status).every(v=>v==='optimal');
   $('#hsub').textContent=fine?'All readings are in the healthy range.':low?'Soil is getting dry. Water soon.':h.status.moisture==='high'?'Soil is wetter than this plant likes.':'Some readings are outside the healthy range.';
  }else{$('#hmsg').textContent='Waiting for sensor data';$('#hsub').textContent='Your Pi is paired. The first reading arrives within seconds.';
@@ -398,8 +406,8 @@ async function loadInsights(){
  $('#tasks').innerHTML=d.plan.map(t=>`<li><span>${esc(t.when)}</span>${esc(t.text)}</li>`).join('');
  const f=d.forecast;$('#fc').hidden=!f||f.hours_until_dry<=0;
  if(f)$('#fc').textContent='💧 Needs water in about '+(f.hours_until_dry<48?f.hours_until_dry+' h':Math.round(f.hours_until_dry/24)+' days');}
-async function loadHistory(){
- hist=null;drawChart();if(!range||!pid)return;
+async function loadHistory(quiet){
+ if(!quiet){hist=null;drawChart();}if(!range||!pid)return;histAt=Date.now();
  const want=pid+range;
  try{const d=await call('/plants/'+pid+'/history?range='+range);if(want===pid+range){hist=d;drawChart();}}catch(e){}}
 async function loadJournal(){
@@ -408,15 +416,19 @@ async function loadJournal(){
   $('#journal').innerHTML=l.length?l.map(x=>`<li><div style="flex:1"><b>${esc(x.diagnosis)}</b><div class="lbl">${when(x.created_at)} · ${esc(x.advice)}</div></div>${x.severity&&x.severity!=='none'?`<span class="pill warn">${esc(x.severity)}</span>`:''}</li>`).join(''):'<li>No scans yet.</li>';
  }catch(e){}}
 $$('#rng button').forEach(b=>b.onclick=()=>{$$('#rng button').forEach(x=>x.classList.remove('on'));b.classList.add('on');range=b.dataset.r;loadHistory();});
-$('#ptype').onchange=e=>{if(pid)act(()=>call('/plants/'+pid+'/settings','PUT',{species:e.target.value}));};
+$('#ptype').onchange=e=>{if(pid)act(()=>call('/plants/'+pid+'/settings','PUT',{species:e.target.value}),'Plant type saved');};
 $('#wb').oninput=e=>{$('#wbv').textContent=e.target.value;};
-$('#wb').onchange=e=>{e.target.blur();if(pid)act(()=>call('/plants/'+pid+'/settings','PUT',{water_below:Number(e.target.value)}));};
-$('#resume').onclick=()=>{if(pid)act(()=>call('/plants/'+pid+'/resume','POST'));};
+$('#wb').onchange=e=>{e.target.blur();if(pid)act(()=>call('/plants/'+pid+'/settings','PUT',{water_below:Number(e.target.value)}),'Watering level saved');};
+$('#resume').onclick=()=>{if(pid)act(()=>call('/plants/'+pid+'/resume','POST'),'Auto-watering resumed');};
 
 function drawChart(){
- const c=cfg[cur],k=KEYS[cur],a=(range?hist?.points||[]:readings).map(x=>x[k]),y=v=>140-(v-c.min)/(c.max-c.min)*140;
- const pts=a.map((v,i)=>(i?'L':'M')+(i/Math.max(a.length-1,1)*300).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+ const c=cfg[cur],k=KEYS[cur],data=range?hist?.points||[]:readings,a=data.map(x=>x[k]);
+ const lowest=Math.min(c.min,c.lo,...a),highest=Math.max(c.max,c.hi,...a),pad=(highest-lowest)*.05,y=v=>140-(v-lowest+pad)/(highest-lowest+2*pad)*140;
+ const times=data.map(x=>new Date(x.created_at.replace(' ','T')+'Z').getTime()),t0=times[0],span=times.at(-1)-t0||1;
+ const pts=a.map((v,i)=>(i?'L':'M')+((times[i]-t0)/span*300).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
  $('#chart').innerHTML=`<rect x="0" y="${y(c.hi)}" width="300" height="${y(c.lo)-y(c.hi)}" fill="var(--leaf)" opacity=".12"/>`+(a.length>1?`<path d="${pts}" fill="none" stroke="var(--leaf)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`:'');
+ const short=t=>new Date(t).toLocaleString([],range==='7d'||range==='30d'?{day:'numeric',month:'short'}:{hour:'2-digit',minute:'2-digit'});
+ $('#ax0').textContent=a.length>1?short(t0):'';$('#ax1').textContent=a.length>1?short(times.at(-1)):'';
  const v=plant&&plant.latest?plant.latest[k]:null,st=plant&&plant.health?plant.health.status[k]:null;
  $('#sl').textContent=c.l;$('#sv').textContent=v===null?'–':v.toFixed(c.d);$('#su').textContent=c.u;
  $('#sp').textContent=st?(st==='optimal'?'Optimal':st==='low'?'Low':'High'):'';$('#sp').className='pill '+(st&&st!=='optimal'?'warn':'');
@@ -432,12 +444,12 @@ async function loadWater(){
  try{const log=await call('/plants/'+pid+'/watering');
   $('#wlog').innerHTML=log.length?log.slice(0,8).map(e=>`<li><span style="min-width:96px">${new Date(e.created_at.replace(' ','T')+'Z').toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span>${e.source==='auto'?'Auto-watered':'Watered by you'} · ${e.amount_ml} ml</li>`).join(''):'<li>No watering yet.</li>';
  }catch(e){}}
-async function act(fn){showErr('#werr','');try{await fn();await load();await loadWater();}catch(e){showErr('#werr',e.message);}}
+async function act(fn,done){showErr('#werr','');try{await fn();if(done)toast(done);await load();await loadWater();}catch(e){showErr('#werr',e.message);toast(e.message);}}
 $('#wbtn').onclick=()=>{if(!pid)return;act(async()=>{const r=await call('/plants/'+pid+'/water','POST');
  $('#pump').textContent='Queued';$('#pump').className='pill warn';setTimeout(()=>{$('#pump').textContent='Idle';$('#pump').className='pill'},12000);
  if(!r.device_online)showErr('#werr','Your Pi looks offline. It will water as soon as it reconnects.');});};
 $('#auto').onclick=()=>{if(plant)act(()=>call('/plants/'+pid+'/settings','PUT',{auto_water:!plant.auto_water}));};
-$('#refill').onclick=()=>{if(pid)act(()=>call('/plants/'+pid+'/refill','POST'));};
+$('#refill').onclick=()=>{if(pid)act(()=>call('/plants/'+pid+'/refill','POST'),'Tank refilled');};
 
 /* ---------- devices ---------- */
 async function loadMe(){
@@ -450,6 +462,32 @@ $('#cbtn').onclick=async()=>{showErr('#cerr','');
  try{await call('/devices/claim','POST',{code:$('#code').value,plant_name:$('#pname').value.trim()||undefined});
   $('#code').value='';$('#pname').value='';pid=null;await load();go('home');
  }catch(e){showErr('#cerr',e.message);}};
+
+/* ---------- notifications ---------- */
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2500);}
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const currentSub=async()=>(await (await navigator.serviceWorker.ready).pushManager.getSubscription());
+async function paintPush(){
+ $('#ncard').hidden=!pushKey;if(!pushKey)return;
+ if(!pushOK()){$('#nmsg').textContent='This browser cannot show notifications. On iPhone or iPad, add Aurevia to your Home Screen first.';$('#nbtn').hidden=true;return;}
+ const sub=await currentSub();
+ // make sure the server still links this browser to the person who is logged in
+ if(sub&&user)await call('/push/subscribe','POST',sub.toJSON()).catch(()=>{});
+ $('#nbtn').textContent=sub?'Turn off':'Turn on';$('#ntest').hidden=!sub;}
+async function dropPush(){
+ if(!pushKey||!pushOK())return;
+ const sub=await currentSub();if(!sub)return;
+ await call('/push/unsubscribe','POST',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();}
+$('#nbtn').onclick=async()=>{try{
+ if(await currentSub()){await dropPush();toast('Notifications off');}
+ else{
+  if(await Notification.requestPermission()!=='granted')return toast('Notifications are blocked in your browser settings');
+  const raw=atob(pushKey.replace(/-/g,'+').replace(/_/g,'/')),key=Uint8Array.from(raw,c=>c.charCodeAt(0));
+  const sub=await (await navigator.serviceWorker.ready).pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  await call('/push/subscribe','POST',sub.toJSON());toast('Notifications on');}
+ await paintPush();
+ }catch(e){toast('Could not change notifications');}};
+$('#ntest').onclick=()=>call('/push/test','POST').then(()=>toast('Test sent')).catch(e=>toast(e.message));
 
 /* ---------- leaf scan ---------- */
 const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>no(new Error('Could not read the image'));r.readAsDataURL(f);});
@@ -492,7 +530,7 @@ $$('[data-credit]').forEach(el=>{const d=DEVS[0];el.innerHTML=`Developed by <b>$
 
 /* ---------- start ---------- */
 (async function boot(){
- try{const hh=await call('/health');repo=hh.repo;profiles=hh.profiles||{};
+ try{const hh=await call('/health');repo=hh.repo;profiles=hh.profiles||{};pushKey=hh.push_key;
   $('#ptype').innerHTML=Object.entries(profiles).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');}catch(e){showErr('#aerr','The Aurevia server is not responding, so sign-up and login will fail. Owner: open /api/health on this site to check the backend.');}
  paintAuth();
  try{user=(await call('/auth/me')).user;await afterLogin();}catch(e){user=null;}

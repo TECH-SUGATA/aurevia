@@ -57,6 +57,17 @@ const SCHEMA = [
     diagnosis TEXT NOT NULL, confidence REAL, advice TEXT, severity TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS push_subs (
+    endpoint TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    p256dh TEXT NOT NULL, auth TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS notified (
+    plant_id INTEGER NOT NULL REFERENCES plants(id) ON DELETE CASCADE,
+    alert_id TEXT NOT NULL,
+    sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (plant_id, alert_id)
+  )`,
 ];
 
 // Columns added after the first release. Safe to run on every start.

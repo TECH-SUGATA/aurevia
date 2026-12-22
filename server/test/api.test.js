@@ -4,12 +4,15 @@ import { createApp } from '../src/server.js';
 import { openDb } from '../src/db.js';
 import { forecast } from '../src/insights.js';
 
-let server, base, db;
+let server, base, db, app;
+const sent = [];
+const sender = { publicKey: 'test-key', send: async (sub, payload) => { sent.push({ sub, ...JSON.parse(payload) }); } };
 before(async () => {
   delete process.env.ANTHROPIC_API_KEY; delete process.env.INVITE_CODE;
   process.env.TRUST_PROXY = '1';
   db = await openDb(':memory:');
-  server = createApp(db).listen(0);
+  app = createApp(db, { sender });
+  server = app.listen(0);
   base = `http://localhost:${server.address().port}/api`;
 });
 after(() => server.close());
@@ -163,4 +166,36 @@ test('forecast estimates time until dry and ignores readings before a watering',
   const pts = [{ moisture: 30, created_at: at(0) }, ...[0, 15, 30, 45, 60].map((m) => ({ moisture: 70 - m / 6, created_at: at(10 + m) }))];
   assert.deepEqual(forecast(pts, 40), { hours_until_dry: 2, loss_per_hour: 10 });
   assert.equal(forecast(pts.slice(0, 3), 40), null);
+});
+
+const subscription = (name) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, keys: { p256dh: 'a'.repeat(40), auth: 'b'.repeat(22) } });
+const settle = () => new Promise((r) => setTimeout(r, 100));
+
+test('push: only real push services are accepted', async () => {
+  const { u } = await paired('push1@x.com');
+  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://evil.example/x', 'https://fcm.googleapis.com.evil.example/x', 'https://fcm.googleapis.com:8080/x']) {
+    assert.equal((await u('/push/subscribe', 'POST', { ...subscription('a'), endpoint })).status, 400, endpoint);
+  }
+  assert.equal((await u('/push/subscribe', 'POST', subscription('a'))).status, 201);
+});
+
+test('push: an empty tank is announced once, to the owner only', async () => {
+  const a = await paired('push2@x.com'), b = await paired('push3@x.com');
+  await a.u('/push/subscribe', 'POST', subscription('owner'));
+  await b.u('/push/subscribe', 'POST', subscription('other'));
+  await db.prepare('UPDATE plants SET tank_percent = 0 WHERE id = ?').run(a.id);
+  sent.length = 0;
+  const ok = { moisture: 60, temperature: 24, ph: 6.4 };
+  await a.send(ok); await settle(); await a.send(ok); await settle();
+  assert.deepEqual(sent.map((m) => [m.sub.endpoint.split('/').pop(), m.tag]), [['owner', `${a.id}-tank_empty`]]);
+});
+
+test('push: a Pi that stops reporting is announced', async () => {
+  const { u, send, id } = await paired('push4@x.com');
+  await u('/push/subscribe', 'POST', subscription('offline'));
+  await send({ moisture: 60, temperature: 24, ph: 6.4 }); await settle();
+  await db.prepare("UPDATE devices SET last_seen = datetime('now','-20 minutes') WHERE plant_id = ?").run(id);
+  sent.length = 0;
+  await app.locals.checkOffline(); await app.locals.checkOffline();
+  assert.deepEqual(sent.map((m) => m.tag), [`${id}-offline`]);
 });

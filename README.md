@@ -75,6 +75,7 @@ It is a complete, multi-user product rather than a single-device demo. Anyone ca
 | 🛟 | **Pump failsafe** | Auto-watering pauses if 3 waterings in a row do not raise soil moisture. |
 | 📊 | **Trends and export** | 24 hour, 7 day and 30 day charts, plus CSV download of recent readings. |
 | 🌵 | **Plant types** | Healthy ranges and watering threshold for succulents, herbs, ferns and more. |
+| 🔔 | **Push notifications** | Optional alerts for a low tank, paused watering, dry soil that needs you, or an offline Pi. Needs VAPID keys. |
 | 📔 | **Leaf journal** | Past leaf scans for each plant. |
 | 🔌 | **One-command Pi setup** | A pairing code links a Pi to a user account. No manual API keys or config files. |
 | 👥 | **Real multi-user accounts** | Every plant, reading and device is scoped to its owner and covered by tests. |
@@ -313,6 +314,8 @@ All server settings are environment variables. Copy `.env.example` to `.env` (Do
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Claude model name. |
 | `AI_DAILY_LIMIT` | `30` | AI requests allowed per user per day. |
 | `GITHUB_REPO` | *(empty)* | `owner/name`. Fills in the Pi install command shown in the app. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | *(empty)* | Enable push notifications. Create once with `npx web-push generate-vapid-keys`. |
+| `VAPID_SUBJECT` | `mailto:admin@example.com` | Your contact address, sent to push services. |
 | `PORT` | `3001` | HTTP port. |
 | `DB_FILE` | `./data/aurevia.db` | Local SQLite file, used only when `TURSO_DATABASE_URL` is not set (local development). |
 | `TRUST_PROXY` | `0` | Set to `1` behind an HTTPS proxy (Caddy, Render, Nginx, Vercel rewrites). The Dockerfile sets it to `1`. |

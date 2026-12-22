@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { summary, RANGES, PROFILES, profileOf } from './health.js';
 import { forecast, alertsFor, carePlan } from './insights.js';
+import { validSubscription, defaultSender, createNotifier } from './push.js';
 import { diagnoseLeaf, chatAdvice, aiEnabled } from './ai.js';
 
 const WATER_ML = 200, TANK_COST = 6, COOLDOWN_MIN = 30, SESSION_DAYS = 30, ONLINE_SEC = 120;
@@ -45,11 +46,12 @@ function limiter(max, windowMs, keyFn) {
 }
 
 // NOTE: db must already be opened:  createApp(await openDb())
-export function createApp(db) {
+export function createApp(db, { sender = defaultSender() } = {}) {
   if (!db) throw new Error('createApp(db) needs an opened database: createApp(await openDb())');
   const app = express();
   if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  const notifier = createNotifier(db, sender);
 
   app.use((req, res, next) => {
     res.set({
@@ -138,7 +140,21 @@ export function createApp(db) {
         }
       }
     }
-    return { health: summary(r, profileOf(plant.species).ranges), pump };
+    const health = summary(r, profileOf(plant.species).ranges);
+    // Not awaited: a slow push service must never delay the Pi's pump order.
+    pushAlerts(plant.id, r, health).catch((e) => console.warn('Notification failed:', e.message));
+    return { health, pump };
+  }
+  // Only alerts the owner has to act on are pushed. Dry soil is skipped while auto-watering will handle it.
+  async function pushAlerts(plantId, reading, health) {
+    if (!sender) return;
+    const p = await db.prepare('SELECT * FROM plants WHERE id = ?').get(plantId);
+    if (!p) return;
+    await db.prepare("DELETE FROM notified WHERE plant_id = ? AND alert_id = 'offline'").run(plantId); // it is back
+    const autoHandles = p.auto_water && !p.safety_pause && p.tank_percent >= 5;
+    const urgent = alertsFor({ plant: p, reading, health, online: true, seen: true })
+      .filter((a) => ['safety', 'tank_empty', 'tank_low'].includes(a.id) || (a.id === 'dry' && !autoHandles));
+    await notifier.notify(p, urgent);
   }
   const validReading = (b) => {
     const { moisture, temperature, ph } = b || {};
@@ -147,7 +163,7 @@ export function createApp(db) {
     return { moisture, temperature, ph };
   };
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), invite_required: Boolean(process.env.INVITE_CODE), repo: process.env.GITHUB_REPO || null, ranges: RANGES, profiles: Object.fromEntries(Object.entries(PROFILES).map(([k, p]) => [k, p.label])) }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), invite_required: Boolean(process.env.INVITE_CODE), repo: process.env.GITHUB_REPO || null, ranges: RANGES, push_key: sender?.publicKey || null, profiles: Object.fromEntries(Object.entries(PROFILES).map(([k, p]) => [k, p.label])) }));
 
   // ---- Accounts ----
   const byIp = (req) => req.ip;
@@ -179,6 +195,34 @@ export function createApp(db) {
   }));
 
   app.get('/api/auth/me', requireUser, (req, res) => res.json({ user: req.user }));
+
+  // ---- Push notifications ----
+  app.post('/api/push/subscribe', requireUser, limiter(10, 60e3, (r) => r.user.id), ah(async (req, res) => {
+    if (!sender) return bad(res, 'Notifications are not set up on this server', 503);
+    const s = req.body;
+    if (!validSubscription(s)) return bad(res, 'Invalid push subscription');
+    await db.prepare('INSERT INTO push_subs (endpoint, user_id, p256dh, auth) VALUES (?,?,?,?) ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth').run(s.endpoint, req.user.id, s.keys.p256dh, s.keys.auth);
+    // keep the newest 10 browsers per user
+    await db.prepare('DELETE FROM push_subs WHERE user_id = ? AND rowid NOT IN (SELECT rowid FROM push_subs WHERE user_id = ? ORDER BY rowid DESC LIMIT 10)').run(req.user.id, req.user.id);
+    res.status(201).json({ ok: true });
+  }));
+
+  app.post('/api/push/unsubscribe', requireUser, ah(async (req, res) => {
+    await db.prepare('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?').run(String(req.body?.endpoint || ''), req.user.id);
+    res.status(204).end();
+  }));
+
+  app.post('/api/push/test', requireUser, limiter(3, 60e3, (r) => r.user.id), ah(async (req, res) => {
+    if (!sender) return bad(res, 'Notifications are not set up on this server', 503);
+    res.json({ sent_to: await notifier.deliver(req.user.id, { title: 'Aurevia', body: 'Notifications are working.', tag: 'test' }) });
+  }));
+
+  // Called on a timer: tell owners about a Pi that stopped reporting 10 minutes to 1 day ago.
+  app.locals.checkOffline = async () => {
+    if (!sender) return;
+    const rows = await db.prepare("SELECT p.id, p.name, p.user_id FROM plants p JOIN devices d ON d.plant_id = p.id GROUP BY p.id HAVING MAX(d.last_seen) < datetime('now','-10 minutes') AND MAX(d.last_seen) > datetime('now','-1 day')").all();
+    for (const p of rows) await notifier.notify(p, [{ id: 'offline', text: 'Your Pi is offline. Readings and watering are on hold.' }]);
+  };
 
   // ---- Raspberry Pi (device) endpoints ----
   app.post('/api/device/register', limiter(20, 3600e3, byIp), ah(async (_req, res) => {
@@ -299,6 +343,7 @@ export function createApp(db) {
   // Clear the pump failsafe after the user has checked the hardware.
   app.post('/api/plants/:id/resume', requireUser, withPlant, ah(async (req, res) => {
     await db.prepare('UPDATE plants SET safety_pause = 0, dry_fails = 0, check_moisture = NULL WHERE id = ?').run(req.plant.id);
+    await db.prepare("DELETE FROM notified WHERE plant_id = ? AND alert_id = 'safety'").run(req.plant.id);
     res.json({ safety_pause: false });
   }));
 
@@ -311,6 +356,7 @@ export function createApp(db) {
 
   app.post('/api/plants/:id/refill', requireUser, withPlant, ah(async (req, res) => {
     await db.prepare('UPDATE plants SET tank_percent = 100 WHERE id = ?').run(req.plant.id);
+    await db.prepare("DELETE FROM notified WHERE plant_id = ? AND alert_id IN ('tank_low','tank_empty')").run(req.plant.id);
     res.json({ tank_percent: 100 });
   }));
 
@@ -373,5 +419,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   };
   await cleanup(); setInterval(cleanup, 3600e3).unref();
   const port = process.env.PORT || 3001;
-  createApp(db).listen(port, () => console.log(`Aurevia server running on http://localhost:${port}`));
+  const app = createApp(db);
+  setInterval(() => app.locals.checkOffline().catch((e) => console.warn('Offline check failed:', e.message)), 300e3).unref();
+  app.listen(port, () => console.log(`Aurevia server running on http://localhost:${port}`));
 }
