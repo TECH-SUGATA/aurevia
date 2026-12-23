@@ -72,6 +72,7 @@ const SCHEMA = [
 
 // Columns added after the first release. Safe to run on every start.
 const COLUMNS = [
+  ['users', 'google_sub', 'TEXT'],
   ['plants', 'safety_pause', 'INTEGER NOT NULL DEFAULT 0'],
   ['plants', 'dry_fails', 'INTEGER NOT NULL DEFAULT 0'],
   ['plants', 'check_moisture', 'REAL'],
@@ -83,6 +84,7 @@ async function migrate(client) {
     try { await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); }
     catch (e) { if (!/duplicate column/i.test(e.message)) throw e; }
   }
+  await client.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users (google_sub)');
 }
 
 function toObj(columns, row) {

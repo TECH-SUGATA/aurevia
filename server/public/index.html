@@ -154,6 +154,14 @@ a.btn{display:block;text-align:center;text-decoration:none}
 @media(prefers-reduced-motion:reduce){.page.on{animation:none}}
 .del{flex:none;align-self:center;width:38px;height:38px;border:0;border-radius:12px;background:none;color:var(--mute);cursor:pointer;display:grid;place-items:center}
 .del:hover,.del:focus-visible{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.brand{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:14px;font-weight:700;font-size:18px}.brand img{border-radius:18px}
+#auth h1,#auth>.sub{text-align:center}
+#aform .fld{margin:6px 0 16px;padding:14px}#aform .pwrap .fld{padding-right:72px}#aform .pwtog{top:12px}
+.flabel{display:block;font-size:14px;font-weight:600}
+.check{display:flex;align-items:center;gap:10px;font-size:14px;margin-bottom:16px;cursor:pointer}.check input{width:17px;height:17px;accent-color:var(--leaf)}
+.or{display:flex;align-items:center;gap:12px;margin:20px 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.gbtn{display:flex;justify-content:center;min-height:44px;color-scheme:light}
+.switch{text-align:center;font-size:14px;color:var(--mute);margin:16px 0 0}.switch button{background:none;border:0;padding:4px;color:var(--leaf);font:600 14px inherit;font-family:inherit;cursor:pointer}
 .sec{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:30px 0 -4px}
 </style>
 </head>
@@ -190,16 +198,20 @@ a.btn{display:block;text-align:center;text-decoration:none}
 </section>
 
 <section class="page" id="auth">
-  <h1 id="atitle">Welcome back</h1><p class="sub">Log in to see your plants and devices.</p>
-  <div class="card">
-    <label class="lbl" for="em">Email</label><input class="fld" id="em" type="email" autocomplete="email" maxlength="120">
-    <label class="lbl" for="pw">Password (8+ characters)</label>
-    <div class="pwrap"><input class="fld" id="pw" type="password" autocomplete="current-password" maxlength="200"><button type="button" class="pwtog" id="pwtog" aria-label="Show password" aria-pressed="false">Show</button></div>
+  <div class="brand"><img src="/icon-192.png" alt="" width="64" height="64"><span>Aurevia</span></div>
+  <h1 id="atitle">Welcome back</h1><p class="sub" id="asub">Log in to your Aurevia account.</p>
+  <form class="card" id="aform" novalidate>
+    <label class="flabel" for="em">Email address</label><input class="fld" id="em" name="email" type="email" autocomplete="email" maxlength="120" placeholder="you@example.com">
+    <label class="flabel" for="pw">Password</label>
+    <div class="pwrap"><input class="fld" id="pw" name="password" type="password" autocomplete="current-password" maxlength="200" placeholder="Your password"><button type="button" class="pwtog" id="pwtog" aria-label="Show password" aria-pressed="false">Show</button></div>
+    <div id="invwrap" hidden><label class="flabel" for="inv">Invite code</label><input class="fld" id="inv" autocomplete="off" maxlength="80" placeholder="Code from the app owner"></div>
+    <label class="check"><input type="checkbox" id="remember" checked> Keep me signed in for 30 days</label>
     <div class="banner" id="aerr" role="alert" hidden></div>
     <button class="btn" id="abtn">Log in</button>
-  </div>
-  <button class="btn ghost" id="authsw" style="margin-top:12px">New here? Create an account</button>
-  <button class="btn ghost" data-go="landing">Back</button>
+    <div id="gwrap" hidden><div class="or"><span>or continue with</span></div><div class="gbtn" id="gbtn"></div></div>
+  </form>
+  <p class="switch"><span id="swtext">New to Aurevia?</span> <button type="button" id="authsw">Create an account</button></p>
+  <p class="switch"><button type="button" data-go="landing">Back to home</button></p>
 </section>
 
 <section class="page" id="me">
@@ -215,6 +227,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
     <button class="btn" id="cbtn">Connect device</button>
   </div>
   <div class="card" id="ncard" hidden><h2>Notifications</h2><p class="sub" id="nmsg" style="margin:0 0 12px;line-height:1.5">Get told when the tank runs low, watering fails or your Pi goes offline.</p><button class="btn" id="nbtn">Turn on</button><button class="btn ghost" id="ntest" hidden>Send a test</button></div>
+  <div class="card" id="gcard" hidden><h2>Google sign-in</h2><p class="sub" style="margin:0 0 12px">Connect Google to log in with one tap.</p><div class="gbtn" id="glink"></div></div>
   <div class="card"><h2>Appearance</h2><div class="seg" id="theme" style="margin-top:0"><button data-t="">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div></div>
   <div class="card"><h2>Your devices</h2><ul class="log" id="dlist"></ul></div>
   <button class="btn ghost" data-go="about" style="margin-top:14px">About the project</button>
@@ -319,7 +332,7 @@ const KEYS={m:'moisture',t:'temperature',p:'ph'};
 const cfg={m:{l:'Soil moisture',u:'%',lo:45,hi:70,min:20,max:90,d:0,x:'Moisture shows how much water the roots can reach. Below the range the leaves droop; above it the roots can rot.'},
 t:{l:'Temperature',u:'°C',lo:18,hi:28,min:10,max:35,d:1,x:'Most houseplants like steady warmth. Keep the plant away from cold drafts and direct heater air.'},
 p:{l:'Soil pH',u:'',lo:5.8,hi:7,min:4.5,max:8,d:1,x:'pH controls which nutrients the plant can take up. Slightly acidic soil suits most houseplants.'}};
-let pushKey=null,toastT,histAt=0,range='',hist=null,insightAt=0,insightFor=null,profiles={},repo=null,user=null,cur='m',plants=[],plant=null,readings=[],pid=null,history=[],mode='login';
+let googleId=null,inviteNeeded=false,pushKey=null,toastT,histAt=0,range='',hist=null,insightAt=0,insightFor=null,profiles={},repo=null,user=null,cur='m',plants=[],plant=null,readings=[],pid=null,history=[],mode='login';
 try{pid=Number(localStorage.getItem('aurevia_pid'))||null}catch(e){}
 
 async function call(path,method='GET',body){
@@ -341,6 +354,7 @@ function go(id){
  $('#app').classList.toggle('land',id==='landing'||id==='auth');
  $('main').scrollTop=0;
  if(id==='water')loadWater();if(id==='me'){loadMe();paintPush().catch(()=>{});}if(id==='scan')loadJournal();if(id==='sensors')loadHistory();
+ if(id==='auth'||id==='me')drawGoogle();
  if(location.hash!=='#'+id){try{location.hash=id}catch(e){}}
 }
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -350,8 +364,12 @@ window.addEventListener('hashchange',()=>{const id=location.hash.slice(1),el=id&
 /* ---------- account ---------- */
 function paintAuth(){
  $('#atitle').textContent=mode==='login'?'Welcome back':'Create your account';
+ $('#asub').textContent=mode==='login'?'Log in to your Aurevia account.':'Start caring for your plants in a minute.';
+ $('#swtext').textContent=mode==='login'?'New to Aurevia?':'Already have an account?';
+ $('#invwrap').hidden=!(inviteNeeded&&mode==='signup');
+ $('#pw').placeholder=mode==='login'?'Your password':'At least 8 characters';
  $('#abtn').textContent=mode==='login'?'Log in':'Create account';
- $('#authsw').textContent=mode==='login'?'New here? Create an account':'Have an account? Log in';
+ $('#authsw').textContent=mode==='login'?'Create an account':'Log in';
  $('#pw').autocomplete=mode==='login'?'current-password':'new-password';}
 $('#authsw').onclick=()=>{mode=mode==='login'?'signup':'login';showErr('#aerr','');paintAuth();};
 $('#pwtog').onclick=()=>{
@@ -361,14 +379,32 @@ $('#pwtog').onclick=()=>{
  $('#pwtog').setAttribute('aria-label',show?'Hide password':'Show password');
  $('#pwtog').setAttribute('aria-pressed',show);
  pw.focus();};
-$('#abtn').onclick=async()=>{
- showErr('#aerr','');
- try{const body={email:$('#em').value.trim(),password:$('#pw').value};
+$('#aform').onsubmit=async e=>{e.preventDefault();
+ showErr('#aerr','');$('#abtn').disabled=true;
+ try{const body={email:$('#em').value.trim(),password:$('#pw').value,invite:$('#inv').value.trim(),remember:$('#remember').checked};
   user=(await call('/auth/'+mode,'POST',body)).user;$('#pw').value='';
   $('#pw').type='password';$('#pwtog').textContent='Show';$('#pwtog').setAttribute('aria-label','Show password');$('#pwtog').setAttribute('aria-pressed','false');
   await afterLogin();go(plants.length?'home':'me');
- }catch(e){showErr('#aerr',e.message);}};
-$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#abtn').click();};
+ }catch(e){showErr('#aerr',e.message);}
+ $('#abtn').disabled=false;};
+async function onGoogle({credential}){
+ showErr('#aerr','');
+ try{
+  if(user){await call('/auth/google/link','POST',{credential});return toast('Google connected');}
+  user=(await call('/auth/google','POST',{credential,invite:$('#inv').value.trim(),remember:$('#remember').checked})).user;
+  await afterLogin();go(plants.length?'home':'me');
+ }catch(e){if(user)toast(e.message);else showErr('#aerr',e.message);}}
+// Google's own button and script, loaded only when the server has a client ID.
+function drawGoogle(){
+ const g=window.google?.accounts?.id;if(!g||!googleId)return;
+ for(const [el,wrap] of [['#gbtn','#gwrap'],['#glink','#gcard']]){
+  $(wrap).hidden=wrap==='#gcard'&&!user;
+  const w=$(el).clientWidth;if(w)g.renderButton($(el),{theme:'outline',size:'large',shape:'rectangular',logo_alignment:'center',text:'continue_with',width:Math.min(400,w)});}}
+function setupGoogle(){
+ if(!googleId)return;
+ const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+ s.onload=()=>{window.google.accounts.id.initialize({client_id:googleId,callback:onGoogle});drawGoogle();};
+ document.head.appendChild(s);}
 $('#logout').onclick=async()=>{await dropPush().catch(()=>{});try{await call('/auth/logout','POST')}catch(e){}user=null;plant=null;plants=[];readings=[];pid=null;history=[];hist=null;insightFor=null;
  $('#chat').innerHTML='<div class="msg">Hi! Ask me anything about your plant.</div>';$('#res').style.display='none';scanRun++;stopCamera();$('#glist').innerHTML='';$('#glist').dataset.html='';$('#garden').hidden=true;
  $('#dz').innerHTML=DZ;$('#journal').innerHTML='';$('#tasks').innerHTML='';$('#fc').hidden=true;go('landing');};
@@ -633,7 +669,7 @@ $$('[data-credit]').forEach(el=>{const d=DEVS[0];el.innerHTML=`Developed by <b>$
 
 /* ---------- start ---------- */
 (async function boot(){
- try{const hh=await call('/health');repo=hh.repo;profiles=hh.profiles||{};pushKey=hh.push_key;
+ try{const hh=await call('/health');repo=hh.repo;profiles=hh.profiles||{};googleId=hh.google_client_id;inviteNeeded=hh.invite_required;paintAuth();setupGoogle();pushKey=hh.push_key;
   $('#ptype').innerHTML=Object.entries(profiles).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');}catch(e){showErr('#aerr','The Aurevia server is not responding, so sign-up and login will fail. Owner: open /api/health on this site to check the backend.');}
  paintAuth();
  try{user=(await call('/auth/me')).user;await afterLogin();}catch(e){user=null;}

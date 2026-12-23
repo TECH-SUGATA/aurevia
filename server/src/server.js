@@ -5,6 +5,7 @@ import { openDb } from './db.js';
 import { summary, RANGES, PROFILES, profileOf } from './health.js';
 import { forecast, alertsFor, carePlan } from './insights.js';
 import { validSubscription, defaultSender, createNotifier } from './push.js';
+import { defaultGoogle } from './google.js';
 import { diagnoseLeaf, chatAdvice, aiEnabled } from './ai.js';
 
 const WATER_ML = 200, TANK_COST = 6, COOLDOWN_MIN = 30, SESSION_DAYS = 30, ONLINE_SEC = 120;
@@ -46,7 +47,7 @@ function limiter(max, windowMs, keyFn) {
 }
 
 // NOTE: db must already be opened:  createApp(await openDb())
-export function createApp(db, { sender = defaultSender() } = {}) {
+export function createApp(db, { sender = defaultSender(), google = defaultGoogle() } = {}) {
   if (!db) throw new Error('createApp(db) needs an opened database: createApp(await openDb())');
   const app = express();
   if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
@@ -55,8 +56,8 @@ export function createApp(db, { sender = defaultSender() } = {}) {
 
   app.use((req, res, next) => {
     res.set({
-      'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'",
+      'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'",
     });
     next();
   });
@@ -103,11 +104,12 @@ export function createApp(db, { sender = defaultSender() } = {}) {
     await db.prepare("UPDATE devices SET pairing_code = ?, pairing_expires = datetime('now','+1 hour') WHERE id = ?").run(code, d.id);
     return code;
   }
-  async function setSession(req, res, userId) {
+  // remember = false: the cookie ends with the browser session and the server forgets it after a day.
+  async function setSession(req, res, userId, remember = true) {
     const token = rand();
-    await db.prepare(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', '+${SESSION_DAYS} days'))`).run(sha(token), userId);
+    await db.prepare(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', '+${remember ? SESSION_DAYS : 1} days'))`).run(sha(token), userId);
     const secure = req.secure ? '; Secure' : '';
-    res.set('Set-Cookie', `aurevia_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_DAYS * 86400}${secure}`);
+    res.set('Set-Cookie', `aurevia_session=${token}; HttpOnly; SameSite=Strict; Path=/${remember ? `; Max-Age=${SESSION_DAYS * 86400}` : ''}${secure}`);
   }
 
   // Store a reading and decide whether the pump should run (manual request first, then the auto rule).
@@ -163,7 +165,7 @@ export function createApp(db, { sender = defaultSender() } = {}) {
     return { moisture, temperature, ph };
   };
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), invite_required: Boolean(process.env.INVITE_CODE), repo: process.env.GITHUB_REPO || null, ranges: RANGES, push_key: sender?.publicKey || null, profiles: Object.fromEntries(Object.entries(PROFILES).map(([k, p]) => [k, p.label])) }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), invite_required: Boolean(process.env.INVITE_CODE), repo: process.env.GITHUB_REPO || null, ranges: RANGES, google_client_id: google?.clientId || null, push_key: sender?.publicKey || null, profiles: Object.fromEntries(Object.entries(PROFILES).map(([k, p]) => [k, p.label])) }));
 
   // ---- Accounts ----
   const byIp = (req) => req.ip;
@@ -175,7 +177,7 @@ export function createApp(db, { sender = defaultSender() } = {}) {
     if (process.env.INVITE_CODE && invite !== process.env.INVITE_CODE) return bad(res, 'Invalid invite code', 403);
     if (await db.prepare('SELECT 1 FROM users WHERE email = ?').get(e)) return bad(res, 'That email is already registered', 409);
     const id = (await db.prepare('INSERT INTO users (email, pass_hash) VALUES (?, ?)').run(e, hashPw(password))).lastInsertRowid;
-    await setSession(req, res, id);
+    await setSession(req, res, id, req.body.remember !== false);
     res.status(201).json({ user: { id, email: e } });
   }));
 
@@ -183,8 +185,44 @@ export function createApp(db, { sender = defaultSender() } = {}) {
     const { email, password } = req.body || {};
     const u = typeof email === 'string' && await db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim().toLowerCase());
     if (!u || typeof password !== 'string' || !checkPw(password, u.pass_hash)) return bad(res, 'Wrong email or password', 401);
-    await setSession(req, res, u.id);
+    await setSession(req, res, u.id, req.body.remember !== false);
     res.json({ user: { id: u.id, email: u.email } });
+  }));
+
+  const googleProfile = async (credential) => {
+    if (typeof credential !== 'string') return null;
+    try {
+      const p = await google.verify(credential);
+      return p?.sub && p.email && p.email_verified === true ? { sub: p.sub, email: p.email.toLowerCase() } : null;
+    } catch { return null; }
+  };
+
+  app.post('/api/auth/google', limiter(20, 60e3, byIp), ah(async (req, res) => {
+    if (!google) return bad(res, 'Google sign-in is not set up on this server', 503);
+    const { credential, invite, remember } = req.body || {};
+    const g = await googleProfile(credential);
+    if (!g) return bad(res, 'Google sign-in failed. Please try again.', 401);
+    let u = await db.prepare('SELECT id, email FROM users WHERE google_sub = ?').get(g.sub);
+    if (!u) {
+      // Never join an existing password account automatically: sign-up does not verify email
+      // addresses, so someone else could have registered this address first.
+      if (await db.prepare('SELECT 1 FROM users WHERE email = ?').get(g.email)) return bad(res, 'You already have an account with this email. Log in with your password, then connect Google under Me.', 409);
+      if (process.env.INVITE_CODE && invite !== process.env.INVITE_CODE) return bad(res, 'Enter your invite code on the sign-up screen first', 403);
+      // A random password nobody knows: this account signs in through Google.
+      const id = (await db.prepare('INSERT INTO users (email, pass_hash, google_sub) VALUES (?,?,?)').run(g.email, hashPw(rand()), g.sub)).lastInsertRowid;
+      u = { id, email: g.email };
+    }
+    await setSession(req, res, u.id, remember !== false);
+    res.json({ user: { id: u.id, email: u.email } });
+  }));
+
+  app.post('/api/auth/google/link', requireUser, limiter(10, 60e3, byIp), ah(async (req, res) => {
+    if (!google) return bad(res, 'Google sign-in is not set up on this server', 503);
+    const g = await googleProfile(req.body?.credential);
+    if (!g) return bad(res, 'Google sign-in failed. Please try again.', 401);
+    if (await db.prepare('SELECT 1 FROM users WHERE google_sub = ? AND id <> ?').get(g.sub, req.user.id)) return bad(res, 'That Google account is already used by another user', 409);
+    await db.prepare('UPDATE users SET google_sub = ? WHERE id = ?').run(g.sub, req.user.id);
+    res.json({ ok: true });
   }));
 
   app.post('/api/auth/logout', ah(async (req, res) => {

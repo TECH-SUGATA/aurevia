@@ -5,13 +5,15 @@ import { openDb } from '../src/db.js';
 import { forecast } from '../src/insights.js';
 
 let server, base, db, app;
+// stand-in for Google: the "token" is the profile itself
+const google = { clientId: 'test-client', verify: async (t) => { if (!t.startsWith('{')) throw new Error('bad token'); return JSON.parse(t); } };
 const sent = [];
 const sender = { publicKey: 'test-key', send: async (sub, payload) => { sent.push({ sub, ...JSON.parse(payload) }); } };
 before(async () => {
   delete process.env.ANTHROPIC_API_KEY; delete process.env.INVITE_CODE;
   process.env.TRUST_PROXY = '1';
   db = await openDb(':memory:');
-  app = createApp(db, { sender });
+  app = createApp(db, { sender, google });
   server = app.listen(0);
   base = `http://localhost:${server.address().port}/api`;
 });
@@ -82,7 +84,7 @@ test('auto-irrigation, manual watering is queued then delivered to the Pi', asyn
 
 test('users cannot see or touch each other\'s data', async () => {
   const a = client(), b = client();
-  await a('/auth/signup', 'POST', { email: 'own@x.com', password: 'password1' });
+  await a('/auth/signup', 'POST', { email: 'glink@x.com', password: 'password1' });
   await b('/auth/signup', 'POST', { email: 'other@x.com', password: 'password1' });
   const dev = await newPi();
   const { data: c } = await a('/devices/claim', 'POST', { code: dev.pairing_code });
@@ -235,4 +237,26 @@ test('users can delete only their own scans', async () => {
   assert.equal((await a('/scans', 'DELETE')).status, 204);
   assert.equal((await a('/scans')).data.length, 0);
   assert.equal((await b('/scans')).data.length, 1);
+});
+
+const gtoken = (sub, email, extra = {}) => ({ credential: JSON.stringify({ sub, email, email_verified: true, ...extra }) });
+
+test('Google: creates an account once and rejects bad tokens', async () => {
+  const a = client(), b = client();
+  assert.equal((await a('/auth/google', 'POST', { credential: 'forged' })).status, 401);
+  assert.equal((await a('/auth/google', 'POST', gtoken('1', 'g@x.com', { email_verified: false }))).status, 401);
+  const first = await a('/auth/google', 'POST', gtoken('1', 'G@x.com'));
+  assert.equal(first.status, 200); assert.equal(first.data.user.email, 'g@x.com');
+  assert.equal((await b('/auth/google', 'POST', gtoken('1', 'g@x.com'))).data.user.id, first.data.user.id);
+  assert.equal((await b('/auth/me')).status, 200);
+});
+
+test('Google: does not take over a password account, but its owner can connect it', async () => {
+  const owner = client(), other = client();
+  const made = await owner('/auth/signup', 'POST', { email: 'connect-google@x.com', password: 'password1' });
+  assert.equal(made.status, 201);
+  assert.equal((await other('/auth/google', 'POST', gtoken('2', 'connect-google@x.com'))).status, 409);
+  assert.equal((await other('/auth/google/link', 'POST', gtoken('2', 'connect-google@x.com'))).status, 401);
+  assert.equal((await owner('/auth/google/link', 'POST', gtoken('2', 'connect-google@x.com'))).status, 200);
+  assert.equal((await other('/auth/google', 'POST', gtoken('2', 'connect-google@x.com'))).data.user.id, made.data.user.id);
 });

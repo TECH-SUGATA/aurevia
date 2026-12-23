@@ -15,6 +15,7 @@
   "dependencies": {
     "@libsql/client": "^0.14.0",
     "express": "^4.21.0",
+    "google-auth-library": "^9.15.1",
     "web-push": "^3.6.7"
   }
 }
