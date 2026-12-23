@@ -32,7 +32,7 @@ async function geminiOnce(model, { system, messages, max_tokens = 600, fast = fa
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': GKEY() },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig }),
-    signal: AbortSignal.timeout(fast ? 12000 : 25000),
+    signal: AbortSignal.timeout(fast ? 12000 : 15000),
   });
   if (!res.ok) {
     const err = new Error(`AI provider error ${res.status} (${model}): ${(await res.text()).slice(0, 300)}`);
@@ -59,6 +59,7 @@ async function callGemini(args) {
         const busy = !e.status || [429, 500, 503, 504].includes(e.status);
         console.warn(`Gemini ${model} attempt ${attempt + 1} failed: ${e.status || e.message}`);
         if (!busy) break; // e.g. 404 model not found: go to the next model
+        if (e.name === 'TimeoutError') break; // already waited long enough for this one
         await sleep(700 * (attempt + 1));
       }
     }

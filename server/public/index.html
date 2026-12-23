@@ -595,6 +595,7 @@ async function analyse(canvas){
  const run=++scanRun,url=canvas.toDataURL('image/jpeg',.85),r=$('#res');showErr('#serr','');
  $('#dz').innerHTML=`<img src="${url}" alt="Your leaf photo">`;
  r.style.display='block';r.innerHTML='<p class="sub">Analyzing your leaf…</p>';
+ setTimeout(()=>{const p=r.querySelector('p');if(run===scanRun&&p&&p.textContent==='Analyzing your leaf…')p.textContent='Still working. The first scan after a quiet period can take up to a minute.';},8000);
  try{const x=await call('/scan','POST',{image_base64:url.split(',')[1],media_type:'image/jpeg',plant_id:pid});
   if(x.id)saveThumb(x.id,shrink(canvas,canvas.width,canvas.height,96).toDataURL('image/jpeg',.7));
   loadJournal();if(run!==scanRun||!user)return;showResult(x);
@@ -613,7 +614,7 @@ function showResult(x){
   try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('Result copied');}}catch(e){}};}
 
 async function pickFile(e){const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const img=await loadImage(f);await analyse(shrink(img,img.naturalWidth,img.naturalHeight,1280));}catch(err){showErr('#serr',err.message);}}
+ try{const img=await loadImage(f);await analyse(shrink(img,img.naturalWidth,img.naturalHeight,1024));}catch(err){showErr('#serr',err.message);}}
 $('#file').onchange=pickFile;$('#nativecam').onchange=pickFile;
 $('#pick').onclick=()=>$('#file').click();
 
@@ -631,7 +632,7 @@ async function startCamera(){
   showErr('#serr',e.name==='NotAllowedError'?'Camera access is blocked. Allow it from the icon next to the address bar, or choose a photo.':e.name==='NotFoundError'?'No camera found on this device. Choose a photo instead.':'Could not start the camera. Choose a photo instead.');}}
 $('#camopen').onclick=startCamera;$('#camclose').onclick=stopCamera;
 $('#flip').onclick=()=>{facing=facing==='environment'?'user':'environment';startCamera();};
-$('#shoot').onclick=()=>{const v=$('#video');if(!v.videoWidth)return;const c=shrink(v,v.videoWidth,v.videoHeight,1280);stopCamera();analyse(c);};
+$('#shoot').onclick=()=>{const v=$('#video');if(!v.videoWidth)return;const c=shrink(v,v.videoWidth,v.videoHeight,1024);stopCamera();analyse(c);};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cam').hidden)stopCamera();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('#cam').hidden)stopCamera();});
 
