@@ -54,10 +54,11 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
   app.disable('x-powered-by');
   const notifier = createNotifier(db, sender);
 
+  const authFrame = google ? `https://${google.config.authDomain}` : '';
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'",
+      'Content-Security-Policy': `default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://www.gstatic.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' ${authFrame}; frame-ancestors 'none'`,
     });
     next();
   });
@@ -165,7 +166,7 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     return { moisture, temperature, ph };
   };
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), invite_required: Boolean(process.env.INVITE_CODE), repo: process.env.GITHUB_REPO || null, ranges: RANGES, google_client_id: google?.clientId || null, push_key: sender?.publicKey || null, profiles: Object.fromEntries(Object.entries(PROFILES).map(([k, p]) => [k, p.label])) }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), invite_required: Boolean(process.env.INVITE_CODE), repo: process.env.GITHUB_REPO || null, ranges: RANGES, firebase: google?.config || null, push_key: sender?.publicKey || null, profiles: Object.fromEntries(Object.entries(PROFILES).map(([k, p]) => [k, p.label])) }));
 
   // ---- Accounts ----
   const byIp = (req) => req.ip;

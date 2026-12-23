@@ -160,7 +160,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
 .flabel{display:block;font-size:14px;font-weight:600}
 .check{display:flex;align-items:center;gap:10px;font-size:14px;margin-bottom:16px;cursor:pointer}.check input{width:17px;height:17px;accent-color:var(--leaf)}
 .or{display:flex;align-items:center;gap:12px;margin:20px 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
-.gbtn{display:flex;justify-content:center;min-height:44px;color-scheme:light}
+.google{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font:600 15px inherit;font-family:inherit;cursor:pointer}.google:hover{border-color:var(--leaf)}.google:disabled{opacity:.6;cursor:default}
 .switch{text-align:center;font-size:14px;color:var(--mute);margin:16px 0 0}.switch button{background:none;border:0;padding:4px;color:var(--leaf);font:600 14px inherit;font-family:inherit;cursor:pointer}
 .sec{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:30px 0 -4px}
 </style>
@@ -208,7 +208,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
     <label class="check"><input type="checkbox" id="remember" checked> Keep me signed in for 30 days</label>
     <div class="banner" id="aerr" role="alert" hidden></div>
     <button class="btn" id="abtn">Log in</button>
-    <div id="gwrap" hidden><div class="or"><span>or continue with</span></div><div class="gbtn" id="gbtn"></div></div>
+    <div id="gwrap" hidden><div class="or"><span>or continue with</span></div><button type="button" class="google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20">Continue with Google</button></div>
   </form>
   <p class="switch"><span id="swtext">New to Aurevia?</span> <button type="button" id="authsw">Create an account</button></p>
   <p class="switch"><button type="button" data-go="landing">Back to home</button></p>
@@ -227,7 +227,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
     <button class="btn" id="cbtn">Connect device</button>
   </div>
   <div class="card" id="ncard" hidden><h2>Notifications</h2><p class="sub" id="nmsg" style="margin:0 0 12px;line-height:1.5">Get told when the tank runs low, watering fails or your Pi goes offline.</p><button class="btn" id="nbtn">Turn on</button><button class="btn ghost" id="ntest" hidden>Send a test</button></div>
-  <div class="card" id="gcard" hidden><h2>Google sign-in</h2><p class="sub" style="margin:0 0 12px">Connect Google to log in with one tap.</p><div class="gbtn" id="glink"></div></div>
+  <div class="card" id="gcard" hidden><h2>Google sign-in</h2><p class="sub" style="margin:0 0 12px">Connect Google to log in with one tap.</p><button type="button" class="google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20">Continue with Google</button></div>
   <div class="card"><h2>Appearance</h2><div class="seg" id="theme" style="margin-top:0"><button data-t="">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div></div>
   <div class="card"><h2>Your devices</h2><ul class="log" id="dlist"></ul></div>
   <button class="btn ghost" data-go="about" style="margin-top:14px">About the project</button>
@@ -332,7 +332,7 @@ const KEYS={m:'moisture',t:'temperature',p:'ph'};
 const cfg={m:{l:'Soil moisture',u:'%',lo:45,hi:70,min:20,max:90,d:0,x:'Moisture shows how much water the roots can reach. Below the range the leaves droop; above it the roots can rot.'},
 t:{l:'Temperature',u:'°C',lo:18,hi:28,min:10,max:35,d:1,x:'Most houseplants like steady warmth. Keep the plant away from cold drafts and direct heater air.'},
 p:{l:'Soil pH',u:'',lo:5.8,hi:7,min:4.5,max:8,d:1,x:'pH controls which nutrients the plant can take up. Slightly acidic soil suits most houseplants.'}};
-let googleId=null,inviteNeeded=false,pushKey=null,toastT,histAt=0,range='',hist=null,insightAt=0,insightFor=null,profiles={},repo=null,user=null,cur='m',plants=[],plant=null,readings=[],pid=null,history=[],mode='login';
+let firebaseConfig=null,googleReady=false,inviteNeeded=false,pushKey=null,toastT,histAt=0,range='',hist=null,insightAt=0,insightFor=null,profiles={},repo=null,user=null,cur='m',plants=[],plant=null,readings=[],pid=null,history=[],mode='login';
 try{pid=Number(localStorage.getItem('aurevia_pid'))||null}catch(e){}
 
 async function call(path,method='GET',body){
@@ -387,24 +387,31 @@ $('#aform').onsubmit=async e=>{e.preventDefault();
   await afterLogin();go(plants.length?'home':'me');
  }catch(e){showErr('#aerr',e.message);}
  $('#abtn').disabled=false;};
-async function onGoogle({credential}){
- showErr('#aerr','');
+async function onGoogle(){
+ showErr('#aerr','');const linking=Boolean(user),buttons=$$('.google'),fail=m=>linking?toast(m):showErr('#aerr',m);
+ buttons.forEach(b=>b.disabled=true);
  try{
-  if(user){await call('/auth/google/link','POST',{credential});return toast('Google connected');}
-  user=(await call('/auth/google','POST',{credential,invite:$('#inv').value.trim(),remember:$('#remember').checked})).user;
-  await afterLogin();go(plants.length?'home':'me');
- }catch(e){if(user)toast(e.message);else showErr('#aerr',e.message);}}
-// Google's own button and script, loaded only when the server has a client ID.
-function drawGoogle(){
- const g=window.google?.accounts?.id;if(!g||!googleId)return;
- for(const [el,wrap] of [['#gbtn','#gwrap'],['#glink','#gcard']]){
-  $(wrap).hidden=wrap==='#gcard'&&!user;
-  const w=$(el).clientWidth;if(w)g.renderButton($(el),{theme:'outline',size:'large',shape:'rectangular',logo_alignment:'center',text:'continue_with',width:Math.min(400,w)});}}
-function setupGoogle(){
- if(!googleId)return;
- const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
- s.onload=()=>{window.google.accounts.id.initialize({client_id:googleId,callback:onGoogle});drawGoogle();};
- document.head.appendChild(s);}
+  // The popup must open straight from the click, so nothing is awaited before this line.
+  const result=await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
+  const credential=await result.user.getIdToken();
+  await firebase.auth().signOut(); // Aurevia keeps its own session cookie
+  if(linking){await call('/auth/google/link','POST',{credential});toast('Google connected');}
+  else{user=(await call('/auth/google','POST',{credential,invite:$('#inv').value.trim(),remember:$('#remember').checked})).user;await afterLogin();go(plants.length?'home':'me');}
+ }catch(e){
+  if(['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code)){}
+  else if(e.code==='auth/popup-blocked')fail('Your browser blocked the Google window. Allow popups and try again.');
+  else if(e.code==='auth/unauthorized-domain')fail('This web address is not yet allowed in Firebase (Authorized domains).');
+  else fail(e.code?'Google sign-in failed ('+e.code+')':e.message);}
+ buttons.forEach(b=>b.disabled=false);}
+function drawGoogle(){$('#gwrap').hidden=!googleReady;$('#gcard').hidden=!(googleReady&&user);}
+// Firebase's scripts are loaded only when the server has Firebase settings.
+async function setupGoogle(){
+ if(!firebaseConfig)return;
+ const load=name=>new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.14.1/'+name;s.onload=ok;s.onerror=no;document.head.appendChild(s);});
+ try{await load('firebase-app-compat.js');await load('firebase-auth-compat.js');
+  firebase.initializeApp(firebaseConfig);await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+  googleReady=true;$$('.google').forEach(b=>b.onclick=onGoogle);drawGoogle();
+ }catch(e){}}
 $('#logout').onclick=async()=>{await dropPush().catch(()=>{});try{await call('/auth/logout','POST')}catch(e){}user=null;plant=null;plants=[];readings=[];pid=null;history=[];hist=null;insightFor=null;
  $('#chat').innerHTML='<div class="msg">Hi! Ask me anything about your plant.</div>';$('#res').style.display='none';scanRun++;stopCamera();$('#glist').innerHTML='';$('#glist').dataset.html='';$('#garden').hidden=true;
  $('#dz').innerHTML=DZ;$('#journal').innerHTML='';$('#tasks').innerHTML='';$('#fc').hidden=true;go('landing');};
@@ -669,7 +676,7 @@ $$('[data-credit]').forEach(el=>{const d=DEVS[0];el.innerHTML=`Developed by <b>$
 
 /* ---------- start ---------- */
 (async function boot(){
- try{const hh=await call('/health');repo=hh.repo;profiles=hh.profiles||{};googleId=hh.google_client_id;inviteNeeded=hh.invite_required;paintAuth();setupGoogle();pushKey=hh.push_key;
+ try{const hh=await call('/health');repo=hh.repo;profiles=hh.profiles||{};firebaseConfig=hh.firebase;inviteNeeded=hh.invite_required;paintAuth();setupGoogle();pushKey=hh.push_key;
   $('#ptype').innerHTML=Object.entries(profiles).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');}catch(e){showErr('#aerr','The Aurevia server is not responding, so sign-up and login will fail. Owner: open /api/health on this site to check the backend.');}
  paintAuth();
  try{user=(await call('/auth/me')).user;await afterLogin();}catch(e){user=null;}

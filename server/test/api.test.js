@@ -6,7 +6,7 @@ import { forecast } from '../src/insights.js';
 
 let server, base, db, app;
 // stand-in for Google: the "token" is the profile itself
-const google = { clientId: 'test-client', verify: async (t) => { if (!t.startsWith('{')) throw new Error('bad token'); return JSON.parse(t); } };
+const google = { config: { apiKey: 'k', authDomain: 'demo.firebaseapp.com', projectId: 'demo' }, verify: async (t) => { if (!t.startsWith('{')) throw new Error('bad token'); return JSON.parse(t); } };
 const sent = [];
 const sender = { publicKey: 'test-key', send: async (sub, payload) => { sent.push({ sub, ...JSON.parse(payload) }); } };
 before(async () => {
@@ -259,4 +259,15 @@ test('Google: does not take over a password account, but its owner can connect i
   assert.equal((await other('/auth/google/link', 'POST', gtoken('2', 'connect-google@x.com'))).status, 401);
   assert.equal((await owner('/auth/google/link', 'POST', gtoken('2', 'connect-google@x.com'))).status, 200);
   assert.equal((await other('/auth/google', 'POST', gtoken('2', 'connect-google@x.com'))).data.user.id, made.data.user.id);
+});
+
+test('Firebase: settings reach the page and forged tokens are refused', async () => {
+  assert.equal((await client()('/health')).data.firebase.projectId, 'demo');
+  Object.assign(process.env, { FIREBASE_API_KEY: 'k', FIREBASE_PROJECT_ID: 'demo' });
+  const { defaultGoogle } = await import('../src/google.js');
+  const real = defaultGoogle();
+  delete process.env.FIREBASE_API_KEY; delete process.env.FIREBASE_PROJECT_ID;
+  assert.equal(real.config.authDomain, 'demo.firebaseapp.com');
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  await assert.rejects(real.verify(`${part({ alg: 'none' })}.${part({ aud: 'demo', sub: '1' })}.`));
 });
