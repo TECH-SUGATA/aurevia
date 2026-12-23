@@ -1,11 +1,22 @@
-// "Continue with Google" through Firebase Authentication. Off unless the FIREBASE_* settings exist.
+// "Continue with Google" through Firebase Authentication.
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
+// Aurevia's Firebase web settings. These are public values that every browser receives, not secrets.
+// Running your own copy? Set the FIREBASE_* variables to use your own Firebase project.
+const AUREVIA = {
+  apiKey: 'AIzaSyClgI6LSdfW_CKjZfNUEqtMVJzy6MYfGy8',
+  authDomain: 'aurevia-d40dc.firebaseapp.com',
+  projectId: 'aurevia-d40dc',
+  appId: '1:179481899857:web:af03b4d1948912fc415970',
+};
+
 export function defaultGoogle() {
-  const { FIREBASE_API_KEY: apiKey, FIREBASE_PROJECT_ID: projectId, FIREBASE_APP_ID: appId } = process.env;
-  if (!apiKey || !projectId) return null;
-  const authDomain = process.env.FIREBASE_AUTH_DOMAIN || `${projectId}.firebaseapp.com`;
+  const env = process.env;
+  const own = env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID;
+  const { apiKey, projectId, appId, authDomain } = own
+    ? { apiKey: env.FIREBASE_API_KEY, projectId: env.FIREBASE_PROJECT_ID, appId: env.FIREBASE_APP_ID, authDomain: env.FIREBASE_AUTH_DOMAIN || `${env.FIREBASE_PROJECT_ID}.firebaseapp.com` }
+    : AUREVIA;
   // Checking ID tokens needs only the project ID, not a service account key.
   const app = getApps()[0] || initializeApp({ projectId });
   return {
