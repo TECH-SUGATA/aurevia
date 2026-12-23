@@ -166,12 +166,12 @@ a.btn{display:block;text-align:center;text-decoration:none}
 </style>
 </head>
 <body>
-<div id="app" class="land">
+<div id="app" class="land land">
 <main>
 <div class="toast" id="toast" role="status"></div>
 <div class="banner" id="off" role="alert" hidden>Cannot reach the Aurevia server. Check that it is running.</div>
 
-<section class="page on" id="landing">
+<section class="page" id="landing">
   <div class="lh"><div class="brand"><svg viewBox="0 0 64 64" width="64" height="64" aria-label="Aurevia logo"><rect width="64" height="64" rx="20" fill="#14281F"/><path d="M32 49V30" stroke="#E6B94A" stroke-width="4" stroke-linecap="round"/><path d="M32 33C32 22 24 16 14 17c0 10 7 17 18 16z" fill="#E6B94A"/><path d="M32 29c0-9 6-14 15-14 0 9-5 15-15 14z" fill="#5FBF85"/><path d="M10 47h10l3-5 4 9 3-6 2 2h22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg><div><div class="wm">Aurevia</div><div class="lbl">AI plant therapist</div></div></div>
   <h1 class="hl">Your plant's health, looked after around the clock.</h1>
   <p class="sub" style="font-size:16px;line-height:1.55;margin-top:12px">Aurevia reads your plant's soil, checks its leaves with AI, and waters it at the right time. You get a simple health score and clear steps instead of guesswork.</p></div>
@@ -197,7 +197,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
   <button class="btn" style="margin-top:18px" data-go="home">Open the app</button>
 </section>
 
-<section class="page" id="auth">
+<section class="page on" id="auth">
   <div class="brand"><img src="/icon-192.png" alt="" width="64" height="64"><span>Aurevia</span></div>
   <h1 id="atitle">Welcome back</h1><p class="sub" id="asub">Log in to your Aurevia account.</p>
   <form class="card" id="aform" novalidate>
@@ -211,7 +211,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
     <div id="gwrap" hidden><div class="or"><span>or continue with</span></div><button type="button" class="google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20">Continue with Google</button></div>
   </form>
   <p class="switch"><span id="swtext">New to Aurevia?</span> <button type="button" id="authsw">Create an account</button></p>
-  <p class="switch"><button type="button" data-go="landing">Back to home</button></p>
+  <p class="switch"><button type="button" data-go="landing">About Aurevia</button></p>
 </section>
 
 <section class="page" id="me">
@@ -414,7 +414,7 @@ async function setupGoogle(){
  }catch(e){}}
 $('#logout').onclick=async()=>{await dropPush().catch(()=>{});try{await call('/auth/logout','POST')}catch(e){}user=null;plant=null;plants=[];readings=[];pid=null;history=[];hist=null;insightFor=null;
  $('#chat').innerHTML='<div class="msg">Hi! Ask me anything about your plant.</div>';$('#res').style.display='none';scanRun++;stopCamera();$('#glist').innerHTML='';$('#glist').dataset.html='';$('#garden').hidden=true;
- $('#dz').innerHTML=DZ;$('#journal').innerHTML='';$('#tasks').innerHTML='';$('#fc').hidden=true;go('landing');};
+ $('#dz').innerHTML=DZ;$('#journal').innerHTML='';$('#tasks').innerHTML='';$('#fc').hidden=true;go('auth');};
 async function afterLogin(){$('#who').textContent=user.email;await load();}
 
 /* ---------- data ---------- */
@@ -680,7 +680,9 @@ $$('[data-credit]').forEach(el=>{const d=DEVS[0];el.innerHTML=`Developed by <b>$
   $('#ptype').innerHTML=Object.entries(profiles).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');}catch(e){showErr('#aerr','The Aurevia server is not responding, so sign-up and login will fail. Owner: open /api/health on this site to check the backend.');}
  paintAuth();
  try{user=(await call('/auth/me')).user;await afterLogin();}catch(e){user=null;}
- const id=location.hash.slice(1);if(id&&$('#'+id)&&$('#'+id).classList.contains('page'))go(id);
+ // Logged out: start at the login page. Logged in: skip it and open the dashboard.
+ const id=location.hash.slice(1),page=id&&$('#'+id)?.classList.contains('page')?id:'';
+ go(user?(page&&page!=='auth'?page:'home'):(page||'auth'));
  setInterval(load,3000);
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
