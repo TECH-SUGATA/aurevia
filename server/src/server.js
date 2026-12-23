@@ -6,6 +6,7 @@ import { summary, RANGES, PROFILES, profileOf } from './health.js';
 import { forecast, alertsFor, carePlan } from './insights.js';
 import { validSubscription, defaultSender, createNotifier } from './push.js';
 import { defaultGoogle } from './google.js';
+import { registerFeatures, thinReadings } from './features.js';
 import { diagnoseLeaf, chatAdvice, aiEnabled } from './ai.js';
 
 const WATER_ML = 200, TANK_COST = 6, COOLDOWN_MIN = 30, SESSION_DAYS = 30, ONLINE_SEC = 120;
@@ -459,6 +460,8 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     } catch (e) { console.error(e); bad(res, 'Assistant is unavailable right now.', 502); }
   });
 
+  registerFeatures(app, { db, ah, bad, requireUser, withPlant, limiter });
+
   app.use('/api', (_req, res) => bad(res, 'Not found', 404));
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
   app.use((_req, res) => bad(res, 'Not found', 404));
@@ -481,6 +484,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     } catch (e) { console.error('cleanup failed', e); }
   };
   await cleanup(); setInterval(cleanup, 3600e3).unref();
+  const thin = () => thinReadings(db).then((n) => n && console.log(`Tidied ${n} old readings`)).catch((e) => console.warn('Reading cleanup failed:', e.message));
+  thin(); setInterval(thin, 6 * 3600e3).unref();
   const port = process.env.PORT || 3001;
   const app = createApp(db);
   setInterval(() => app.locals.checkOffline().catch((e) => console.warn('Offline check failed:', e.message)), 300e3).unref();

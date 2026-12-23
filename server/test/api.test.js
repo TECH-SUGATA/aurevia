@@ -293,3 +293,44 @@ test('Google: the owner of the account email gets in even if another Google acco
   const old = await client()('/auth/google', 'POST', gtoken('5', 'second@x.com'));
   assert.notEqual(old.data.user.id, data.user.id);
 });
+
+test('weekly report and care reminders belong to the owner', async () => {
+  const { u, send, id } = await paired('week@x.com'), other = await paired('week2@x.com');
+  await send({ moisture: 60, temperature: 24, ph: 6.4 });
+  const r = (await u(`/plants/${id}/report`)).data;
+  assert.equal(r.current.in_range, 100); assert.equal(r.previous, null);
+  const before = (await u(`/plants/${id}/care`)).data.find((t) => t.task === 'feed');
+  await db.prepare("UPDATE plants SET created_at = datetime('now','-40 days') WHERE id = ?").run(id);
+  assert.ok((await u(`/plants/${id}/care`)).data.find((t) => t.task === 'feed').due_in_days < 0);
+  const done = (await u(`/plants/${id}/care/feed`, 'POST')).data.find((t) => t.task === 'feed');
+  assert.equal(done.due_in_days, before.due_in_days);
+  assert.equal((await u(`/plants/${id}/care/nope`, 'POST')).status, 404);
+  assert.equal((await other.u(`/plants/${id}/report`)).status, 404);
+  assert.equal((await other.u(`/plants/${id}/care/feed`, 'POST')).status, 404);
+});
+
+test('log out everywhere, then delete the account and only that account', async () => {
+  const a = await paired('bye@x.com'), stay = await paired('stay@x.com');
+  await a.send({ moisture: 20, temperature: 24, ph: 6.4 }); await stay.send({ moisture: 20, temperature: 24, ph: 6.4 });
+  const second = client(); await second('/auth/login', 'POST', { email: 'bye@x.com', password: 'password1' });
+  assert.equal((await a.u('/account/logout-all', 'POST')).status, 204);
+  assert.equal((await second('/auth/me')).status, 401);
+  assert.equal((await second('/auth/login', 'POST', { email: 'bye@x.com', password: 'password1' })).status, 200);
+  assert.equal((await second('/account/delete', 'POST', { email: 'wrong@x.com' })).status, 400);
+  assert.equal((await second('/account/delete', 'POST', { email: 'bye@x.com' })).status, 204);
+  assert.equal((await client()('/auth/login', 'POST', { email: 'bye@x.com', password: 'password1' })).status, 401);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS c FROM readings WHERE plant_id = ?').get(a.id)).c, 0);
+  assert.equal((await a.send({ moisture: 20, temperature: 24, ph: 6.4 })).status, 401);
+  assert.equal((await stay.u('/plants')).data.length, 1);
+});
+
+test('old readings are thinned to one per hour and recent ones are untouched', async () => {
+  const { thinReadings } = await import('../src/features.js');
+  const { id } = await paired('thin@x.com');
+  const add = (when) => db.prepare(`INSERT INTO readings (plant_id, moisture, temperature, ph, created_at) VALUES (?, 50, 20, 6, ${when})`).run(id);
+  for (const m of [1, 2, 3]) await add(`strftime('%Y-%m-%d 10:0${m}:00', 'now', '-30 days')`);
+  await add("datetime('now')"); await add("datetime('now')");
+  assert.equal(await thinReadings(db, 0), 0);
+  await thinReadings(db, 14);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS c FROM readings WHERE plant_id = ?').get(id)).c, 3);
+});

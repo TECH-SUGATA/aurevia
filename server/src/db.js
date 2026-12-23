@@ -62,6 +62,12 @@ const SCHEMA = [
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     p256dh TEXT NOT NULL, auth TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS care_log (
+    plant_id INTEGER NOT NULL REFERENCES plants(id) ON DELETE CASCADE,
+    task TEXT NOT NULL,
+    done_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (plant_id, task)
+  )`,
   `CREATE TABLE IF NOT EXISTS notified (
     plant_id INTEGER NOT NULL REFERENCES plants(id) ON DELETE CASCADE,
     alert_id TEXT NOT NULL,

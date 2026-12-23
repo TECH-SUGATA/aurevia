@@ -79,6 +79,9 @@ It is a complete, multi-user product rather than a single-device demo. Anyone ca
 | 📷 | **In-app camera** | Capture a leaf with a framing guide, or choose a photo. Photos are resized before upload. |
 | 🪴 | **My garden** | All your plants and their health scores at a glance. |
 | 🎤 | **Voice questions** | Speak to the assistant on browsers that support speech recognition. |
+| 🗓️ | **Weekly report and care reminders** | This week against last week, plus feeding, cleaning and repotting reminders. |
+| 📚 | **Disease library** | Searchable guide to common houseplant problems. |
+| 🔐 | **Account controls** | Log out of all devices, or delete your account and its data. |
 | 📔 | **Leaf journal** | Past leaf scans for each plant. |
 | 🔌 | **One-command Pi setup** | A pairing code links a Pi to a user account. No manual API keys or config files. |
 | 👥 | **Real multi-user accounts** | Every plant, reading and device is scoped to its owner and covered by tests. |
@@ -321,6 +324,7 @@ All server settings are environment variables. Copy `.env.example` to `.env` (Do
 | `GITHUB_REPO` | *(empty)* | `owner/name`. Fills in the Pi install command shown in the app. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | *(empty)* | Enable push notifications. Create once with `npx web-push generate-vapid-keys`. |
 | `VAPID_SUBJECT` | `mailto:admin@example.com` | Your contact address, sent to push services. |
+| `READING_DETAIL_DAYS` | `14` | Older readings are thinned to one per plant per hour. `0` keeps everything. |
 | `PORT` | `3001` | HTTP port. |
 | `DB_FILE` | `./data/aurevia.db` | Local SQLite file, used only when `TURSO_DATABASE_URL` is not set (local development). |
 | `TRUST_PROXY` | `0` | Set to `1` behind an HTTPS proxy (Caddy, Render, Nginx, Vercel rewrites). The Dockerfile sets it to `1`. |

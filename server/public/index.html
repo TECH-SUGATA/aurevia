@@ -162,6 +162,10 @@ a.btn{display:block;text-align:center;text-decoration:none}
 .or{display:flex;align-items:center;gap:12px;margin:20px 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .google{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font:600 15px inherit;font-family:inherit;cursor:pointer}.google:hover{border-color:var(--leaf)}.google:disabled{opacity:.6;cursor:default}
 .switch{text-align:center;font-size:14px;color:var(--mute);margin:16px 0 0}.switch button{background:none;border:0;padding:4px;color:var(--leaf);font:600 14px inherit;font-family:inherit;cursor:pointer}
+details{border-top:1px solid var(--line);padding:12px 0;font-size:14px;line-height:1.5}summary{cursor:pointer;font-weight:600}
+#dq{margin:0 0 8px}.stats b+.lbl{display:block}
+.danger{margin-top:14px}.danger summary{color:var(--bad)}.del-acc{background:var(--bad);color:#fff}
+button.pill{border:0;cursor:pointer;font-family:inherit}
 .sec{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:30px 0 -4px}
 </style>
 </head>
@@ -689,5 +693,6 @@ $$('[data-credit]').forEach(el=>{const d=DEVS[0];el.innerHTML=`Developed by <b>$
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
+<script src="/extras.js"></script>
 </body>
 </html>
