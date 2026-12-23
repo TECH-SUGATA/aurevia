@@ -251,14 +251,26 @@ test('Google: creates an account once and rejects bad tokens', async () => {
   assert.equal((await b('/auth/me')).status, 200);
 });
 
-test('Google: does not take over a password account, but its owner can connect it', async () => {
-  const owner = client(), other = client();
-  const made = await owner('/auth/signup', 'POST', { email: 'connect-google@x.com', password: 'password1' });
-  assert.equal(made.status, 201);
-  assert.equal((await other('/auth/google', 'POST', gtoken('2', 'connect-google@x.com'))).status, 409);
-  assert.equal((await other('/auth/google/link', 'POST', gtoken('2', 'connect-google@x.com'))).status, 401);
-  assert.equal((await owner('/auth/google/link', 'POST', gtoken('2', 'connect-google@x.com'))).status, 200);
-  assert.equal((await other('/auth/google', 'POST', gtoken('2', 'connect-google@x.com'))).data.user.id, made.data.user.id);
+test('Google: same email signs straight in, keeps data and shuts out the old password', async () => {
+  const before = client(), viaGoogle = client();
+  const { data } = await before('/auth/signup', 'POST', { email: 'same@x.com', password: 'password1' });
+  const dev = await newPi(); await before('/devices/claim', 'POST', { code: dev.pairing_code });
+  const r = await viaGoogle('/auth/google', 'POST', gtoken('2', 'same@x.com'));
+  assert.equal(r.status, 200); assert.equal(r.data.user.id, data.user.id); assert.equal(r.data.password_removed, true);
+  assert.equal((await viaGoogle('/plants')).data.length, 1);
+  assert.equal((await before('/auth/me')).status, 401);
+  assert.equal((await client()('/auth/login', 'POST', { email: 'same@x.com', password: 'password1' })).status, 401);
+  assert.equal((await client()('/auth/google', 'POST', gtoken('2', 'same@x.com'))).data.password_removed, false);
+  assert.equal((await client()('/auth/google', 'POST', gtoken('3', 'same@x.com'))).status, 409);
+});
+
+test('Google: connecting from Me keeps the password', async () => {
+  const owner = client();
+  await owner('/auth/signup', 'POST', { email: 'keep@x.com', password: 'password1' });
+  assert.equal((await client()('/auth/google/link', 'POST', gtoken('4', 'keep@x.com'))).status, 401);
+  assert.equal((await owner('/auth/google/link', 'POST', gtoken('4', 'keep@x.com'))).status, 200);
+  assert.equal((await client()('/auth/google', 'POST', gtoken('4', 'keep@x.com'))).data.password_removed, false);
+  assert.equal((await client()('/auth/login', 'POST', { email: 'keep@x.com', password: 'password1' })).status, 200);
 });
 
 test('Firebase: settings reach the page and forged tokens are refused', async () => {

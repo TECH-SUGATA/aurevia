@@ -396,7 +396,9 @@ async function onGoogle(){
   const credential=await result.user.getIdToken();
   await firebase.auth().signOut(); // Aurevia keeps its own session cookie
   if(linking){await call('/auth/google/link','POST',{credential});toast('Google connected');}
-  else{user=(await call('/auth/google','POST',{credential,invite:$('#inv').value.trim(),remember:$('#remember').checked})).user;await afterLogin();go(plants.length?'home':'me');}
+  else{const d=await call('/auth/google','POST',{credential,invite:$('#inv').value.trim(),remember:$('#remember').checked});
+   user=d.user;await afterLogin();go(plants.length?'home':'me');
+   if(d.password_removed)toast('Signed in. From now on, use Continue with Google.');}
  }catch(e){
   if(['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code)){}
   else if(e.code==='auth/popup-blocked')fail('Your browser blocked the Google window. Allow popups and try again.');

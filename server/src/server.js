@@ -185,7 +185,7 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
   app.post('/api/auth/login', limiter(10, 60e3, byIp), ah(async (req, res) => {
     const { email, password } = req.body || {};
     const u = typeof email === 'string' && await db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim().toLowerCase());
-    if (!u || typeof password !== 'string' || !checkPw(password, u.pass_hash)) return bad(res, 'Wrong email or password', 401);
+    if (!u || typeof password !== 'string' || !checkPw(password, u.pass_hash)) return bad(res, 'Wrong email or password. If you use Google, tap Continue with Google.', 401);
     await setSession(req, res, u.id, req.body.remember !== false);
     res.json({ user: { id: u.id, email: u.email } });
   }));
@@ -203,18 +203,27 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     const { credential, invite, remember } = req.body || {};
     const g = await googleProfile(credential);
     if (!g) return bad(res, 'Google sign-in failed. Please try again.', 401);
-    let u = await db.prepare('SELECT id, email FROM users WHERE google_sub = ?').get(g.sub);
+    let u = await db.prepare('SELECT id, email FROM users WHERE google_sub = ?').get(g.sub), passwordRemoved = false;
     if (!u) {
-      // Never join an existing password account automatically: sign-up does not verify email
-      // addresses, so someone else could have registered this address first.
-      if (await db.prepare('SELECT 1 FROM users WHERE email = ?').get(g.email)) return bad(res, 'You already have an account with this email. Log in with your password, then connect Google under Me.', 409);
+      const same = await db.prepare('SELECT id, email, google_sub FROM users WHERE email = ?').get(g.email);
+      if (same?.google_sub) return bad(res, 'This email belongs to an account connected to a different Google account', 409);
+      if (same) {
+        // Google has proved who owns this address. Sign-up never did, so whoever set the old password
+        // may not be this person: replace it, and end every existing login and notification subscription.
+        await db.prepare('UPDATE users SET google_sub = ?, pass_hash = ? WHERE id = ?').run(g.sub, hashPw(rand()), same.id);
+        await db.prepare('DELETE FROM sessions WHERE user_id = ?').run(same.id);
+        await db.prepare('DELETE FROM push_subs WHERE user_id = ?').run(same.id);
+        u = { id: same.id, email: same.email }; passwordRemoved = true;
+      }
+    }
+    if (!u) {
       if (process.env.INVITE_CODE && invite !== process.env.INVITE_CODE) return bad(res, 'Enter your invite code on the sign-up screen first', 403);
       // A random password nobody knows: this account signs in through Google.
       const id = (await db.prepare('INSERT INTO users (email, pass_hash, google_sub) VALUES (?,?,?)').run(g.email, hashPw(rand()), g.sub)).lastInsertRowid;
       u = { id, email: g.email };
     }
     await setSession(req, res, u.id, remember !== false);
-    res.json({ user: { id: u.id, email: u.email } });
+    res.json({ user: { id: u.id, email: u.email }, password_removed: passwordRemoved });
   }));
 
   app.post('/api/auth/google/link', requireUser, limiter(10, 60e3, byIp), ah(async (req, res) => {
