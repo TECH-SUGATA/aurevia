@@ -205,9 +205,9 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     if (!g) return bad(res, 'Google sign-in failed. Please try again.', 401);
     let u = await db.prepare('SELECT id, email FROM users WHERE google_sub = ?').get(g.sub), passwordRemoved = false;
     if (!u) {
-      const same = await db.prepare('SELECT id, email, google_sub FROM users WHERE email = ?').get(g.email);
-      if (same?.google_sub) return bad(res, 'This email belongs to an account connected to a different Google account', 409);
+      const same = await db.prepare('SELECT id, email FROM users WHERE email = ?').get(g.email);
       if (same) {
+        // This also replaces a different Google account connected earlier: the address owner wins.
         // Google has proved who owns this address. Sign-up never did, so whoever set the old password
         // may not be this person: replace it, and end every existing login and notification subscription.
         await db.prepare('UPDATE users SET google_sub = ?, pass_hash = ? WHERE id = ?').run(g.sub, hashPw(rand()), same.id);

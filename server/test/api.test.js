@@ -261,7 +261,6 @@ test('Google: same email signs straight in, keeps data and shuts out the old pas
   assert.equal((await before('/auth/me')).status, 401);
   assert.equal((await client()('/auth/login', 'POST', { email: 'same@x.com', password: 'password1' })).status, 401);
   assert.equal((await client()('/auth/google', 'POST', gtoken('2', 'same@x.com'))).data.password_removed, false);
-  assert.equal((await client()('/auth/google', 'POST', gtoken('3', 'same@x.com'))).status, 409);
 });
 
 test('Google: connecting from Me keeps the password', async () => {
@@ -282,4 +281,15 @@ test('Firebase: settings reach the page and forged tokens are refused', async ()
   assert.equal(real.config.authDomain, 'demo.firebaseapp.com');
   const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await assert.rejects(real.verify(`${part({ alg: 'none' })}.${part({ aud: 'demo', sub: '1' })}.`));
+});
+
+test('Google: the owner of the account email gets in even if another Google account was connected', async () => {
+  const other = client(), owner = client();
+  const { data } = await other('/auth/signup', 'POST', { email: 'mine@x.com', password: 'password1' });
+  assert.equal((await other('/auth/google/link', 'POST', gtoken('5', 'second@x.com'))).status, 200);
+  const r = await owner('/auth/google', 'POST', gtoken('6', 'mine@x.com'));
+  assert.equal(r.status, 200); assert.equal(r.data.user.id, data.user.id);
+  assert.equal((await other('/auth/me')).status, 401);
+  const old = await client()('/auth/google', 'POST', gtoken('5', 'second@x.com'));
+  assert.notEqual(old.data.user.id, data.user.id);
 });
