@@ -6,7 +6,7 @@
 
 ### The AI plant therapist that watches, diagnoses and waters, around the clock.
 
-Live soil sensing · AI leaf diagnosis · Automatic irrigation · One installable web app
+Live soil sensing · AI leaf diagnosis · Automatic irrigation · Indian languages · One installable web app
 
 <br />
 
@@ -20,6 +20,8 @@ Live soil sensing · AI leaf diagnosis · Automatic irrigation · One installabl
 ![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi-3%2F4%2F5%2FZero_2_W-A22846?style=flat-square&logo=raspberrypi&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=flat-square&logo=pwa&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Gemini_or_Claude-4285F4?style=flat-square&logo=googlegemini&logoColor=white)
+![Firebase](https://img.shields.io/badge/Sign--in-Google_via_Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=black)
+![JavaScript](https://img.shields.io/badge/JavaScript-no_build_step-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?style=flat-square&logo=docker&logoColor=white)
 
 <sub>Built by <a href="https://github.com/TECH-SUGATA"><b>Sugata Nayak</b></a> · AI Engineer &amp; Full-Stack Developer · Kolkata, India</sub>
@@ -31,6 +33,7 @@ Live soil sensing · AI leaf diagnosis · Automatic irrigation · One installabl
 ## Table of contents
 
 - [Why Aurevia](#why-aurevia)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Tech stack](#tech-stack)
@@ -41,9 +44,10 @@ Live soil sensing · AI leaf diagnosis · Automatic irrigation · One installabl
 - [Configuration](#configuration)
 - [Health score](#health-score)
 - [API reference](#api-reference)
-- [Security](#security)
+- [Security and privacy](#security-and-privacy)
 - [Project structure](#project-structure)
 - [Testing](#testing)
+- [Troubleshooting](#troubleshooting)
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
 - [License](#license)
@@ -61,37 +65,61 @@ It is a complete, multi-user product rather than a single-device demo. Anyone ca
 
 ---
 
+## Screenshots
+
+<div align="center">
+<img src="docs/screenshots/login.png" alt="Login screen with language choice" width="23%" />
+<img src="docs/screenshots/home.png" alt="Plant dashboard with health score" width="23%" />
+<img src="docs/screenshots/report.png" alt="Weekly report and care reminders" width="23%" />
+<img src="docs/screenshots/trends.png" alt="Seven day moisture chart" width="23%" />
+<br /><sub>Shown with sample data.</sub>
+</div>
+
+---
+
 ## Features
 
-| | Feature | What you get |
-|---|---|---|
-| 📈 | **Live health monitoring** | Soil moisture, temperature and pH, with a single 0 to 100 health score and a clear status (Thriving, Needs care, Stressed). |
-| 🍃 | **AI leaf diagnosis** | Upload a leaf photo and get a diagnosis, a confidence value, a severity level and short care steps. |
-| 💧 | **Automatic watering** | The server orders the pump to run when moisture drops below the plant's threshold. Every watering is logged, with a cooldown between runs. |
-| 🕹️ | **Water now** | Tap once in the app. The order is queued and delivered to the Pi with its next reading. |
-| 💬 | **Plant care assistant** | Ask a question and get a short answer based on that plant's latest readings. |
-| 🔮 | **Watering forecast** | Estimates when the soil will need water from the recent drying rate. |
-| 🚨 | **Alerts and care plan** | In-app warnings for dry or wet soil, low tank, offline Pi and out-of-range values. |
-| 🛟 | **Pump failsafe** | Auto-watering pauses if 3 waterings in a row do not raise soil moisture. |
-| 📊 | **Trends and export** | 24 hour, 7 day and 30 day charts, plus CSV download of recent readings. |
-| 🌵 | **Plant types** | Healthy ranges and watering threshold for succulents, herbs, ferns and more. |
-| 🔔 | **Push notifications** | Optional alerts for a low tank, paused watering, dry soil that needs you, or an offline Pi. Needs VAPID keys. |
-| 📷 | **In-app camera** | Capture a leaf with a framing guide, or choose a photo. Photos are resized before upload. |
-| 🪴 | **My garden** | All your plants and their health scores at a glance. |
-| 🎤 | **Voice questions** | Speak to the assistant on browsers that support speech recognition. |
-| 🗓️ | **Weekly report and care reminders** | This week against last week, plus feeding, cleaning and repotting reminders. |
-| 📸 | **Growth timeline and plant pictures** | A photo for each plant and a weekly photo history. |
-| 🌐 | **English and 10 Indian languages** | Main screens and AI answers in your language. |
-| 📄 | **PDF report and install button** | Save the weekly report as PDF; add the app to your home screen. |
-| 📚 | **Disease library** | Searchable guide to common houseplant problems. |
-| 🔐 | **Account controls** | Log out of all devices, or delete your account and its data. |
-| 📔 | **Leaf journal** | Past leaf scans for each plant. |
-| 🔌 | **One-command Pi setup** | A pairing code links a Pi to a user account. No manual API keys or config files. |
-| 👥 | **Real multi-user accounts** | Every plant, reading and device is scoped to its owner and covered by tests. |
-| ☁️ | **Cloud database** | Data is stored in **Turso (libSQL)**, so it survives redeploys and restarts. |
-| 📱 | **Installable web app** | A PWA with a service worker, manifest and icons. Add it to the home screen. |
-| 🛡️ | **Safe by default** | Hashed passwords, hashed device tokens, rate limits, cross-site write blocking and a hard cap on pump run time. |
-| 🧪 | **Works without hardware** | A built-in `--simulate` mode and demo AI answers let you try everything with no sensors and no API key. |
+### 🌱 Monitor
+
+| Feature | What you get |
+|---|---|
+| **Live health score** | Soil moisture, temperature and pH turned into one 0 to 100 score: Thriving, Needs care or Stressed. |
+| **Alerts and care plan** | Warnings for dry or wet soil, a low tank, an offline Pi and out-of-range values, with what to do next. |
+| **Watering forecast** | Estimates when the soil will need water from how fast it is drying. |
+| **Trends and export** | Live, 24 hour, 7 day and 30 day charts, plus CSV download. |
+| **My garden** | All your plants and their health at a glance. |
+| **Plant types** | Healthy ranges and watering threshold for tropicals, succulents, herbs, ferns and general houseplants. |
+
+### 💧 Water
+
+| Feature | What you get |
+|---|---|
+| **Automatic watering** | The pump runs when moisture drops below the plant's threshold, with a cooldown between runs. |
+| **Water now** | One tap. The order reaches the Pi with its next reading. |
+| **Pump failsafe** | Auto-watering pauses if 3 waterings in a row do not raise soil moisture. |
+
+### 🍃 Care
+
+| Feature | What you get |
+|---|---|
+| **AI leaf diagnosis** | Take a photo with the in-app camera or upload one. You get a diagnosis, confidence, severity and care steps. |
+| **Leaf journal** | Past scans, which you can delete one at a time or all at once. |
+| **Disease library** | A searchable guide to common houseplant problems. |
+| **Plant assistant** | Ask by typing or voice. Answers use your plant's latest readings. |
+| **Care reminders** | Wipe leaves, turn the pot, feed and repot. |
+| **Weekly report** | This week against last week. Share it or save it as PDF. |
+| **Growth timeline** | Weekly photos and a profile picture for each plant. |
+
+### 👤 Account and app
+
+| Feature | What you get |
+|---|---|
+| **Sign in your way** | Email and password, or Continue with Google. Set or change your password any time. |
+| **11 languages** | English, हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, ଓଡ଼ିଆ. |
+| **Installable app** | Add it to your phone or computer like a normal app. Light, dark or automatic theme. |
+| **Push notifications** | Optional alerts for a low tank, paused watering, dry soil or an offline Pi. Needs VAPID keys. |
+| **Account controls** | Log out of all devices, or delete your account and its data. |
+| **One-command Pi setup** | A short pairing code links a Pi to your account. |
 
 ---
 
@@ -145,12 +173,15 @@ flowchart LR
 
 | Layer | Technology |
 |---|---|
-| **Server** | Node.js 20+, Express 4 |
-| **Database** | [Turso](https://turso.tech) (libSQL) through `@libsql/client`. Falls back to a local SQLite file when no Turso variables are set. |
-| **Web app** | Plain HTML, CSS and JavaScript as a Progressive Web App (no build step) |
-| **Device client** | Python 3, `gpiozero`, `lgpio`, Adafruit ADS1x15 |
-| **AI** | Google Gemini (free tier available) or Anthropic Claude, chosen by which key you set |
-| **HTTPS and hosting** | Docker Compose with Caddy, or Render for the backend and Vercel for the frontend |
+| **Frontend** | HTML5, CSS3 and vanilla JavaScript. No framework and no build step. |
+| **App features** | Progressive Web App (service worker, manifest), Web Push, camera, speech recognition, Web Share, print to PDF, SVG charts |
+| **Backend** | Node.js 20+, Express 4 |
+| **Database** | [Turso](https://turso.tech) (libSQL) through `@libsql/client`, or a local SQLite file for development |
+| **Authentication** | Own session cookies, scrypt password hashing, Firebase Authentication for Google sign-in (`firebase-admin`) |
+| **AI** | Google Gemini (with automatic model fallback) or Anthropic Claude |
+| **Notifications** | `web-push` with VAPID keys |
+| **Device** | Python 3, `gpiozero`, `lgpio`, Adafruit ADS1x15, systemd |
+| **Hosting** | Vercel (web app) + Render (API) + Turso (data), or Docker Compose with Caddy |
 | **Tests** | Node's built-in test runner |
 
 ---
@@ -184,7 +215,7 @@ In a second terminal:
 AUREVIA_SERVER=http://localhost:3001 python3 pi/aurevia_pi.py --simulate
 ```
 
-The simulator prints a **pairing code**. Enter it in the app under **Me → Connect device** and live readings start flowing.
+The simulator prints a **pairing code**. Enter it in the app under **Me → Connect a Raspberry Pi** and live readings start flowing.
 
 ---
 
@@ -229,6 +260,12 @@ Before deploying the frontend, edit the `destination` URL in [`vercel.json`](ver
 
 After the first Render deploy, open **Logs** and look for `Aurevia DB: using Turso`.
 
+**Continue with Google (optional):**
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project and enable **Authentication → Sign-in method → Google**.
+2. Add your website address under **Authentication → Settings → Authorized domains**.
+3. Set the four `FIREBASE_*` variables on the server from **Project settings → Your apps**.
+
 > ⚠️ **Free-plan behaviour:** Render's free instances sleep when idle, so the first request can take about a minute. Your data is safe, because it is stored in Turso and not on the Render disk.
 
 ### Option C: Any Node host
@@ -250,7 +287,7 @@ You can also open the Turso dashboard, select the database and use **Edit Data**
 
 ## Connect a Raspberry Pi
 
-1. **Create an account** in the app (**Log in → New here? Create an account**).
+1. **Create an account** in the app (**Create an account** on the login screen).
 2. **Wire your sensors** using the table in the next section.
 3. **Run the installer** on the Pi. The **Me** tab shows this exact command with your server address filled in:
    ```bash
@@ -259,7 +296,7 @@ You can also open the Turso dashboard, select the database and use **Edit Data**
      AUREVIA_SERVER=https://your-server bash
    ```
 4. The Pi prints a **pairing code** (also in `journalctl -u aurevia-pi -f`).
-5. In the app open **Me → Connect device**, enter the code and name your plant. Readings appear within seconds.
+5. In the app open **Me → Connect a Raspberry Pi**, enter the code and name your plant. Readings appear within seconds.
 
 The installer sets up a Python virtual environment, enables I2C and 1-Wire, and installs a **systemd service** so the client starts on boot. Reboot once after the first install so I2C and 1-Wire are active.
 
@@ -320,6 +357,7 @@ All server settings are environment variables. Copy `.env.example` to `.env` (Do
 | `GEMINI_API_KEY` | *(empty)* | Free key from [Google AI Studio](https://aistudio.google.com). Enables real leaf diagnosis and chat. |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model name. The server retries when Google is busy and falls back to other models automatically. |
 | `GEMINI_CHAT_MODEL` | `gemini-3.5-flash-lite` | Faster, lighter model used first for chat. |
+| `GEMINI_FALLBACKS` | `gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash-lite` | Models tried, in order, when the main one fails. |
 | `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` | *(empty)* | Enables Continue with Google through Firebase Authentication. Add your site under Authorized domains. |
 | `ANTHROPIC_API_KEY` | *(empty)* | Optional paid alternative. If set, it takes priority over Gemini. |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Claude model name. |
@@ -367,6 +405,11 @@ All endpoints are under `/api`. Browser calls use an HttpOnly session cookie. De
 | `POST` | `/auth/login` | Log in. Rate limited. |
 | `POST` | `/auth/logout` | End the session. |
 | `GET` | `/auth/me` | Current user. |
+| `POST` | `/auth/google` | Sign in or sign up with a Google (Firebase) token. |
+| `POST` | `/auth/google/link` | Connect Google to the current account. |
+| `POST` | `/auth/password` | Set or change the password. Needs the current password or a Google confirmation. |
+| `POST` | `/account/logout-all` | End every session. |
+| `POST` | `/account/delete` | Delete the account and its data. |
 | `GET` | `/health` | Server status, AI availability and healthy ranges. |
 
 </details>
@@ -404,6 +447,20 @@ All endpoints are under `/api`. Browser calls use an HttpOnly session cookie. De
 | `POST` | `/plants/:id/resume` | Clear the pump failsafe. |
 | `POST` | `/plants/:id/refill` | Mark the water tank as refilled. |
 | `GET` | `/plants/:id/watering` | Watering history. |
+| `GET` | `/plants/:id/report` | This week compared with the week before. |
+| `GET`, `POST` | `/plants/:id/care`, `/plants/:id/care/:task` | Care reminders, and mark one done. |
+| `GET`, `POST`, `DELETE` | `/plants/:id/photos`, `/plants/:id/photos/:photo` | Growth timeline photos. |
+| `PUT`, `GET` | `/plants/:id/avatar`, `/avatars` | Plant pictures. |
+
+</details>
+
+<details>
+<summary><b>Notifications</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/push/subscribe`, `/push/unsubscribe` | Turn notifications on or off for a device. |
+| `POST` | `/push/test` | Send a test notification. |
 
 </details>
 
@@ -421,20 +478,18 @@ AI endpoints require a login and are rate limited per minute and per day.
 
 ---
 
-## Security
+## Security and privacy
 
-Aurevia is built to be exposed to the internet, within the limits listed below.
-
-- **Passwords** are hashed with scrypt.
-- **Sessions** use HttpOnly, SameSite=Strict cookies, marked Secure behind HTTPS.
-- **Cross-site writes are refused** by an Origin check.
-- **Device tokens** are random secrets stored only as a hash on the server. Pairing codes are single use and expire after 1 hour.
-- **Isolation:** every plant, reading and device is scoped to its owner. This is covered by automated tests.
-- **Rate limits** apply to sign-up, login, device registration, pairing and AI calls.
-- **Quotas:** up to 5 devices and 10 plants per user.
-- **Pump safety:** a watering is capped at 60 seconds on the Pi, and the server enforces a 30-minute cooldown between automatic waterings.
-- **Secrets:** the Turso token and AI keys are read from environment variables only and are never stored in the repository.
-- **Privacy:** leaf photos are sent to the AI provider only when a key is configured, and they are **not stored** on the server.
+- **Passwords** are hashed with scrypt. **Sessions** use HttpOnly, SameSite=Strict cookies, marked Secure behind HTTPS.
+- **Google sign-in** on an existing account keeps the password only in a browser that has already used it. Elsewhere the old password is removed and other sessions are ended, because sign-up does not verify email ownership.
+- **Cross-site writes are refused** by an Origin check, and security headers block the app from being framed.
+- **Device tokens** are random secrets stored only as a hash. Pairing codes are single use and expire after 1 hour.
+- **Isolation:** every plant, reading, photo and device is scoped to its owner, covered by automated tests.
+- **Rate limits** apply to sign-up, login, password changes, device registration, pairing, photo uploads and AI calls.
+- **Quotas:** up to 5 devices and 10 plants per user, and 52 timeline photos per plant.
+- **Pump safety:** a watering is capped at 60 seconds on the Pi, with a 30-minute cooldown between automatic waterings.
+- **Secrets** are read from environment variables. Never commit them.
+- **What is stored:** timeline photos and plant pictures are saved in your database. Leaf scan photos are sent to the AI provider when a key is configured and are not saved on the server; a small thumbnail stays in your browser.
 
 ---
 
@@ -442,26 +497,28 @@ Aurevia is built to be exposed to the internet, within the limits listed below.
 
 ```text
 aurevia/
-├── server/                    Node.js API and web app
+├── server/
 │   ├── src/
-│   │   ├── server.js          Routes, auth, rate limits, watering logic
-│   │   ├── db.js              Turso (libSQL) connection and schema
-│   │   ├── health.js          Healthy ranges and score
-│   │   └── ai.js              Gemini / Claude gateway with retry and fallback
-│   ├── public/                Installable web app (PWA)
-│   │   ├── index.html
-│   │   ├── sw.js
+│   │   ├── server.js       Routes, auth, rate limits, watering logic
+│   │   ├── features.js     Report, care reminders, photos, account controls, data cleanup
+│   │   ├── db.js           Database connection and schema
+│   │   ├── health.js       Plant types, healthy ranges and score
+│   │   ├── insights.js     Forecast, alerts and care plan
+│   │   ├── ai.js           Gemini / Claude gateway with fallback
+│   │   ├── google.js       Google sign-in verification
+│   │   └── push.js         Push notifications
+│   ├── public/
+│   │   ├── index.html      The web app
+│   │   ├── extras.js       Report, photos, disease library, account, install
+│   │   ├── i18n.js         Languages
+│   │   ├── sw.js           Service worker
 │   │   └── manifest.webmanifest
-│   └── test/api.test.js       Integration tests
-├── pi/                        Raspberry Pi client
-│   ├── aurevia_pi.py          Sensor loop, pairing, pump control
-│   ├── install.sh             One-command installer
-│   └── aurevia-pi.service     systemd unit
-├── Dockerfile                 Server image
-├── docker-compose.yml         Server and Caddy (automatic HTTPS)
-├── Caddyfile
-├── vercel.json                Static frontend and /api proxy for Vercel
-└── LICENSE                    MIT
+│   └── test/api.test.js    Integration tests
+├── pi/                     Raspberry Pi client, installer and systemd unit
+├── docs/screenshots/       Images used in this README
+├── Dockerfile · docker-compose.yml · Caddyfile
+├── vercel.json             Web app hosting, /api proxy and security headers
+└── LICENSE
 ```
 
 ---
@@ -474,28 +531,40 @@ npm install
 npm test
 ```
 
-The suite covers account creation and validation, Pi pairing, automatic and queued watering, **user data isolation**, device revocation, the AI fallback and cross-site request blocking. Tests run against an in-memory local database and never touch your Turso data.
+The tests cover sign-up, login, Google sign-in, password changes, Pi pairing, watering and the pump failsafe, **user data isolation**, photos, account deletion, data cleanup and cross-site request blocking. They use an in-memory database and never touch your Turso data.
+
+---
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| A new feature does not appear | Press **Ctrl + Shift + R**, or close the app fully and open it again. |
+| Vercel did not deploy the latest commit | **Deployments → ⋯ → Create Deployment → `main`**. |
+| First request is very slow | Free Render services sleep when idle. Wait about a minute. |
+| "Wrong email or password" after using Google | Sign in with Google, then **Me → Password → Save with Google**. |
+| Google sign-in says the address is not allowed | Add your website under Firebase **Authorized domains**. |
 
 ---
 
 ## Limitations
 
-Honest notes, so nothing surprises you:
-
-- **Not included yet:** email verification, password reset and an admin panel. Keep `INVITE_CODE` set if you do not want open sign-up.
-- **Turso free plan has monthly row limits.** A Pi reporting every 10 seconds writes about 8,600 readings per day per device, so watch your usage as you add devices. Consider pruning old readings.
-- **Free Render hosting sleeps when idle.** Data is safe in Turso, but the first request after a long pause is slow.
-- **Not a safety system.** This is a learning and hobby project. Do not rely on it for plants you cannot afford to lose.
+- **No email verification or password reset by email.** Accounts with Google connected can set a new password after confirming with Google. Set `INVITE_CODE` if you do not want open sign-up.
+- **Translations are partial.** Hindi covers most screens; other languages cover menus, login and main headings and buttons. Corrections are welcome.
+- **AI can be wrong.** Treat diagnoses and the disease library as guidance.
+- **Turso free plan has monthly limits.** A Pi reporting every 10 seconds sends about 8,600 readings a day. Readings older than 14 days are thinned to one per hour (`READING_DETAIL_DAYS`).
+- **Not a safety system.** This is a learning project. Do not rely on it for plants you cannot afford to lose.
 
 ---
 
 ## Roadmap
 
-- [ ] Email verification and password reset
-- [ ] Push notifications for low water and disease alerts
 - [x] Historical charts and CSV export
-- [ ] Automatic pruning of old readings
-- [x] Sensor profiles per plant type
+- [x] Plant types, push notifications and automatic cleanup of old readings
+- [x] Google sign-in, Indian languages, weekly report and photo timeline
+- [ ] Email verification and password reset by email
+- [ ] Full translation of every screen
+- [ ] Demo mode without a Raspberry Pi
 - [ ] Admin panel
 
 Ideas and pull requests are welcome.
