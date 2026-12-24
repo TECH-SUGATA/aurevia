@@ -22,11 +22,11 @@ after(() => server.close());
 // Tiny client with its own cookie jar (one per "person").
 let ip = 0;
 const client = () => {
-  let cookie = '';
+  const jar = new Map();
   const from = `10.0.0.${++ip}`;
   return async (path, method = 'GET', body, headers = {}) => {
-    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', 'x-forwarded-for': from, ...(cookie && { cookie }), ...headers }, body: body && JSON.stringify(body) });
-    const sc = res.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', 'x-forwarded-for': from, ...(jar.size && { cookie: [...jar].map((c) => c.join('=')).join('; ') }), ...headers }, body: body && JSON.stringify(body) });
+    for (const sc of res.headers.getSetCookie()) { const [n, v] = sc.split(';')[0].split('='); if (v) jar.set(n, v); else jar.delete(n); }
     const data = res.status === 204 ? null : await res.json().catch(() => null);
     return { status: res.status, data };
   };
@@ -364,4 +364,20 @@ test('a Google user can set a password, and a session alone cannot change one', 
   assert.equal((await client()('/auth/login', 'POST', { email: 'setpw@x.com', password: 'newpassword1' })).status, 200);
   assert.equal((await u('/auth/password', 'POST', { password: 'newpassword2', current: 'wrongpass1' })).status, 403);
   assert.equal((await u('/auth/password', 'POST', { password: 'newpassword2', current: 'newpassword1' })).status, 204);
+});
+
+test('Google keeps the password in the browser that used it, and removes it anywhere else', async () => {
+  const mine = client(), elsewhere = client();
+  const creds = { email: 'both@x.com', password: 'password1' };
+  await mine('/auth/signup', 'POST', creds); await mine('/auth/logout', 'POST');
+  const first = await mine('/auth/google', 'POST', gtoken('both-sub', 'both@x.com'));
+  assert.equal(first.data.password_removed, false);
+  assert.equal((await client()('/auth/login', 'POST', creds)).status, 200);
+
+  // Someone else registered the address first: the owner's browser has no mark, so their password dies.
+  await elsewhere('/auth/signup', 'POST', { email: 'victim@x.com', password: 'password1' });
+  const owner = await mine('/auth/google', 'POST', gtoken('victim-sub', 'victim@x.com'));
+  assert.equal(owner.data.password_removed, true);
+  assert.equal((await elsewhere('/auth/me')).status, 401);
+  assert.equal((await client()('/auth/login', 'POST', { email: 'victim@x.com', password: 'password1' })).status, 401);
 });

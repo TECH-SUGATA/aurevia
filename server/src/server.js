@@ -114,6 +114,12 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     res.set('Set-Cookie', `aurevia_session=${token}; HttpOnly; SameSite=Strict; Path=/${remember ? `; Max-Age=${SESSION_DAYS * 86400}` : ''}${secure}`);
   }
 
+  // Marks a browser where this account's password was used. It is a keyed hash of the password
+  // hash, so it cannot be made up and stops working as soon as the password changes.
+  const knownMark = (id, passHash) => `${id}.${crypto.createHmac('sha256', passHash).update(`known:${id}`).digest('hex')}`;
+  const rememberBrowser = (req, res, id, passHash) =>
+    res.append('Set-Cookie', `aurevia_known=${knownMark(id, passHash)}; HttpOnly; SameSite=Strict; Path=/api/auth; Max-Age=${365 * 86400}${req.secure ? '; Secure' : ''}`);
+
   // Store a reading and decide whether the pump should run (manual request first, then the auto rule).
   async function ingest(plant, r) {
     await db.prepare('INSERT INTO readings (plant_id, moisture, temperature, ph) VALUES (?,?,?,?)').run(plant.id, r.moisture, r.temperature, r.ph);
@@ -178,8 +184,10 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     if (typeof password !== 'string' || password.length < 8 || password.length > 200) return bad(res, 'Password must be at least 8 characters');
     if (process.env.INVITE_CODE && invite !== process.env.INVITE_CODE) return bad(res, 'Invalid invite code', 403);
     if (await db.prepare('SELECT 1 FROM users WHERE email = ?').get(e)) return bad(res, 'That email is already registered', 409);
-    const id = (await db.prepare('INSERT INTO users (email, pass_hash) VALUES (?, ?)').run(e, hashPw(password))).lastInsertRowid;
+    const passHash = hashPw(password);
+    const id = (await db.prepare('INSERT INTO users (email, pass_hash) VALUES (?, ?)').run(e, passHash)).lastInsertRowid;
     await setSession(req, res, id, req.body.remember !== false);
+    rememberBrowser(req, res, id, passHash);
     res.status(201).json({ user: { id, email: e } });
   }));
 
@@ -188,6 +196,7 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     const u = typeof email === 'string' && await db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim().toLowerCase());
     if (!u || typeof password !== 'string' || !checkPw(password, u.pass_hash)) return bad(res, 'Wrong email or password. If you use Google, tap Continue with Google, then set a password on the Me page.', 401);
     await setSession(req, res, u.id, req.body.remember !== false);
+    rememberBrowser(req, res, u.id, u.pass_hash);
     res.json({ user: { id: u.id, email: u.email } });
   }));
 
@@ -206,8 +215,12 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     if (!g) return bad(res, 'Google sign-in failed. Please try again.', 401);
     let u = await db.prepare('SELECT id, email FROM users WHERE google_sub = ?').get(g.sub), passwordRemoved = false;
     if (!u) {
-      const same = await db.prepare('SELECT id, email FROM users WHERE email = ?').get(g.email);
-      if (same) {
+      const same = await db.prepare('SELECT id, email, pass_hash FROM users WHERE email = ?').get(g.email);
+      if (same && getCookie(req, 'aurevia_known') === knownMark(same.id, same.pass_hash)) {
+        // Google proves the address, and this browser has used the password: same person, so both keep working.
+        await db.prepare('UPDATE users SET google_sub = ? WHERE id = ?').run(g.sub, same.id);
+        u = { id: same.id, email: same.email };
+      } else if (same) {
         // This also replaces a different Google account connected earlier: the address owner wins.
         // Google has proved who owns this address. Sign-up never did, so whoever set the old password
         // may not be this person: replace it, and end every existing login and notification subscription.
@@ -245,9 +258,11 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     const g = google && credential ? await googleProfile(credential) : null;
     const proven = (typeof current === 'string' && current && checkPw(current, u.pass_hash)) || Boolean(g && u.google_sub === g.sub);
     if (!proven) return bad(res, credential ? 'That is not the Google account connected here' : 'Current password is wrong', 403);
-    await db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(hashPw(password), req.user.id);
+    const passHash = hashPw(password);
+    await db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(passHash, req.user.id);
     await db.prepare('DELETE FROM sessions WHERE user_id = ?').run(req.user.id); // other devices must log in again
     await setSession(req, res, req.user.id, req.body.remember !== false);
+    rememberBrowser(req, res, req.user.id, passHash);
     res.status(204).end();
   }));
 
