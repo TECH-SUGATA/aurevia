@@ -174,10 +174,11 @@
   // The same thing on the login page, before anyone has an account.
   if (!installed()) {
     const get = el('<div style="margin-top:14px"><button type="button" class="btn ghost" id="dlbtn">⬇ Download app</button><p class="note" id="dlhelp" hidden></p></div>');
-    $('#aform').after(get);
+    $('#auth').appendChild(get);
     get.querySelector('#dlbtn').onclick = () => askInstall(get.querySelector('#dlhelp'));
     addEventListener('appinstalled', () => get.remove());
   }
+  $('#auth').appendChild(el('<ul class="perks"><li>🌿 Live plant health</li><li>🍃 AI leaf scan</li><li>💧 Auto watering</li></ul>'));
 
   let shown = '', loadedAt = 0;
   async function refresh() {

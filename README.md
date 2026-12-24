@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="server/public/icon-512.png" alt="Aurevia logo" width="120" height="120" />
+<img src="docs/banner.png" alt="Aurevia: the AI plant therapist, shown on three phone screens" width="100%" />
 
 # Aurevia
 
@@ -30,6 +30,14 @@ Live soil sensing · AI leaf diagnosis · Automatic irrigation · Indian languag
 </div>
 
 ---
+
+<div align="center">
+
+| 📈 **Sense** | 🧠 **Understand** | 💧 **Act** | 💬 **Guide** |
+|:---:|:---:|:---:|:---:|
+| Soil moisture, temperature and pH, live | Health score, forecast and AI leaf diagnosis | Automatic watering with a pump failsafe | Care reminders, weekly report and assistant |
+
+</div>
 
 ## Table of contents
 

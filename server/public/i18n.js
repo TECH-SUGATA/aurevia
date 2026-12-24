@@ -16,6 +16,7 @@
     ['Connect a Raspberry Pi','Raspberry Pi जोड़ें'],['Connect device','डिवाइस जोड़ें'],['Notifications','सूचनाएँ'],['Appearance','रूप-रंग'],['Your devices','आपके डिवाइस'],['About the project','प्रोजेक्ट के बारे में'],['Developer','डेवलपर'],
     ['Fill the frame with one leaf','एक पत्ती को पूरे फ़्रेम में रखें'],['No scans yet. Take your first leaf photo.','अभी कोई स्कैन नहीं। पत्ती की पहली फ़ोटो लें।'],
     ['⬇ Download app','⬇ ऐप डाउनलोड करें'],
+    ['🌿 Live plant health','🌿 पौधे की सेहत लाइव'],['🍃 AI leaf scan','🍃 AI पत्ती जाँच'],['💧 Auto watering','💧 अपने-आप सिंचाई'],
     ['Language','भाषा'],['Install app','ऐप इंस्टॉल करें'],['Install Aurevia','Aurevia इंस्टॉल करें'],['Add Aurevia to your home screen and open it like any other app.','Aurevia को होम स्क्रीन पर जोड़ें और किसी भी ऐप की तरह खोलें।'],
     ['Account','खाता'],['Log out of all devices','सभी डिवाइस से लॉग आउट'],['Delete my account','मेरा खाता हटाएँ'],['This permanently removes your plants, readings, scans and devices. It cannot be undone.','इससे आपके पौधे, रीडिंग, स्कैन और डिवाइस हमेशा के लिए हट जाएँगे। इसे वापस नहीं लाया जा सकता।'],['Delete forever','हमेशा के लिए हटाएँ'],
   ];
