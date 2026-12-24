@@ -352,3 +352,16 @@ test('photos and plant pictures are private, validated and deleted with the plan
   assert.equal((await a.u(`/plants/${a.id}`, 'DELETE')).status, 204);
   for (const t of ['plant_photos', 'plant_avatars']) assert.equal((await db.prepare(`SELECT COUNT(*) AS c FROM ${t} WHERE plant_id = ?`).get(a.id)).c, 0);
 });
+
+test('a Google user can set a password, and a session alone cannot change one', async () => {
+  const u = client();
+  await u('/auth/google', 'POST', gtoken('pw-sub', 'setpw@x.com'));
+  assert.equal((await u('/auth/password', 'POST', { password: 'newpassword1' })).status, 403);
+  assert.equal((await u('/auth/password', 'POST', { password: 'newpassword1', ...gtoken('someone-else', 'setpw@x.com') })).status, 403);
+  assert.equal((await u('/auth/password', 'POST', { password: 'short', ...gtoken('pw-sub', 'setpw@x.com') })).status, 400);
+  assert.equal((await u('/auth/password', 'POST', { password: 'newpassword1', ...gtoken('pw-sub', 'setpw@x.com') })).status, 204);
+  assert.equal((await u('/auth/me')).status, 200);
+  assert.equal((await client()('/auth/login', 'POST', { email: 'setpw@x.com', password: 'newpassword1' })).status, 200);
+  assert.equal((await u('/auth/password', 'POST', { password: 'newpassword2', current: 'wrongpass1' })).status, 403);
+  assert.equal((await u('/auth/password', 'POST', { password: 'newpassword2', current: 'newpassword1' })).status, 204);
+});

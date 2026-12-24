@@ -186,7 +186,7 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
   app.post('/api/auth/login', limiter(10, 60e3, byIp), ah(async (req, res) => {
     const { email, password } = req.body || {};
     const u = typeof email === 'string' && await db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim().toLowerCase());
-    if (!u || typeof password !== 'string' || !checkPw(password, u.pass_hash)) return bad(res, 'Wrong email or password. If you use Google, tap Continue with Google.', 401);
+    if (!u || typeof password !== 'string' || !checkPw(password, u.pass_hash)) return bad(res, 'Wrong email or password. If you use Google, tap Continue with Google, then set a password on the Me page.', 401);
     await setSession(req, res, u.id, req.body.remember !== false);
     res.json({ user: { id: u.id, email: u.email } });
   }));
@@ -234,6 +234,21 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     if (await db.prepare('SELECT 1 FROM users WHERE google_sub = ? AND id <> ?').get(g.sub, req.user.id)) return bad(res, 'That Google account is already used by another user', 409);
     await db.prepare('UPDATE users SET google_sub = ? WHERE id = ?').run(g.sub, req.user.id);
     res.json({ ok: true });
+  }));
+
+  // Set or change the password. Being logged in is not enough: the person must also give the
+  // current password, or confirm with the Google account connected to this user.
+  app.post('/api/auth/password', requireUser, limiter(10, 3600e3, (r) => r.user.id), ah(async (req, res) => {
+    const { password, current, credential } = req.body || {};
+    if (typeof password !== 'string' || password.length < 8 || password.length > 200) return bad(res, 'Password must be at least 8 characters');
+    const u = await db.prepare('SELECT pass_hash, google_sub FROM users WHERE id = ?').get(req.user.id);
+    const g = google && credential ? await googleProfile(credential) : null;
+    const proven = (typeof current === 'string' && current && checkPw(current, u.pass_hash)) || Boolean(g && u.google_sub === g.sub);
+    if (!proven) return bad(res, credential ? 'That is not the Google account connected here' : 'Current password is wrong', 403);
+    await db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(hashPw(password), req.user.id);
+    await db.prepare('DELETE FROM sessions WHERE user_id = ?').run(req.user.id); // other devices must log in again
+    await setSession(req, res, req.user.id, req.body.remember !== false);
+    res.status(204).end();
   }));
 
   app.post('/api/auth/logout', ah(async (req, res) => {
