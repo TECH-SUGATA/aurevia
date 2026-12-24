@@ -11,6 +11,7 @@ Live soil sensing · AI leaf diagnosis · Automatic irrigation · Indian languag
 <br />
 
 [![Live demo](https://img.shields.io/badge/Live_demo-Open_app-5FBF85?style=for-the-badge&logo=vercel&logoColor=white)](https://aurevia-swart-mu.vercel.app)
+[![Download app](https://img.shields.io/badge/Download_app-Android_·_iPhone_·_PC-4285F4?style=for-the-badge&logo=pwa&logoColor=white)](#download-the-app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E6B94A?style=for-the-badge)](LICENSE)
 
 ![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -33,6 +34,7 @@ Live soil sensing · AI leaf diagnosis · Automatic irrigation · Indian languag
 ## Table of contents
 
 - [Why Aurevia](#why-aurevia)
+- [Download the app](#download-the-app)
 - [Screenshots](#screenshots)
 - [Features](#features)
 - [How it works](#how-it-works)
@@ -62,6 +64,18 @@ Most houseplants do not die of neglect. They die of **too much or too little wat
 > **Sense** the soil every few seconds, **understand** it with rules and AI, **act** by running the pump, and **tell you** what happened in plain language.
 
 It is a complete, multi-user product rather than a single-device demo. Anyone can create an account, pair their own Raspberry Pi with one command, and look after their plant from any phone, tablet or PC.
+
+---
+
+## Download the app
+
+Aurevia installs straight from the browser, so there is no app store or large download. Open **[aurevia-swart-mu.vercel.app](https://aurevia-swart-mu.vercel.app)** and tap **Download app** on the login screen.
+
+| Device | If no install window appears |
+|---|---|
+| **Android** (Chrome) | Menu **⋮ → Add to Home screen** or **Install app** |
+| **iPhone / iPad** (Safari) | **Share → Add to Home Screen** |
+| **Windows / Mac** (Chrome, Edge) | Install icon at the right of the address bar |
 
 ---
 

@@ -163,13 +163,21 @@
   let prompt = null;
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; });
   addEventListener('appinstalled', () => install.remove());
-  install.querySelector('#ibtn').onclick = async () => {
+  const askInstall = async (help) => {
     if (prompt) { prompt.prompt(); await prompt.userChoice; prompt = null; return; }
-    const help = install.querySelector('#ihelp'); help.hidden = false;
+    help.hidden = false;
     help.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
       ? 'In Safari, tap the Share button, then "Add to Home Screen".'
       : 'Open your browser menu, then choose "Install app" or "Add to Home screen".';
   };
+  install.querySelector('#ibtn').onclick = () => askInstall(install.querySelector('#ihelp'));
+  // The same thing on the login page, before anyone has an account.
+  if (!installed()) {
+    const get = el('<div style="margin-top:14px"><button type="button" class="btn ghost" id="dlbtn">⬇ Download app</button><p class="note" id="dlhelp" hidden></p></div>');
+    $('#aform').after(get);
+    get.querySelector('#dlbtn').onclick = () => askInstall(get.querySelector('#dlhelp'));
+    addEventListener('appinstalled', () => get.remove());
+  }
 
   let shown = '', loadedAt = 0;
   async function refresh() {
