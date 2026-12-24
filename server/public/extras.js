@@ -24,17 +24,16 @@
     <details class="danger"><summary>Delete my account</summary><p class="sub">This permanently removes your plants, readings, scans and devices. It cannot be undone.</p>
     <input class="fld" id="delmail" type="email" autocomplete="off" placeholder="Type your email to confirm" aria-label="Type your email to confirm"><button class="btn del-acc" id="delacc">Delete forever</button></details></div>`);
   $('#me').appendChild(account);
-  const secret = el(`<div class="card"><h2>Password</h2><p class="sub" style="margin:0 0 12px">Set a password to log in with your email. If you use Google, leave the current password empty and confirm with Google.</p>
-    <form id="pwform" novalidate><input class="fld" id="pwold" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password"><input class="fld" id="pwnew" type="password" autocomplete="new-password" maxlength="200" placeholder="New password (8 or more characters)" aria-label="New password"><button class="btn" id="pwsave">Save password</button></form></div>`);
+  const secret = el(`<div class="card"><h2>Password</h2><p class="sub" style="margin:0 0 12px">Set a password to log in with your email. Forgot it, or only used Google? Tap Save with Google.</p>
+    <form id="pwform" novalidate><input class="fld" id="pwold" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password"><input class="fld" id="pwnew" type="password" autocomplete="new-password" maxlength="200" placeholder="New password (8 or more characters)" aria-label="New password"><button class="btn" id="pwsave">Save password</button><button type="button" class="btn ghost" id="pwgoogle">Save with Google</button></form></div>`);
   account.before(secret);
-  $('#pwform').onsubmit = async (e) => {
-    e.preventDefault();
-    const password = $('#pwnew').value, current = $('#pwold').value;
+  const savePassword = async (current) => {
+    const password = $('#pwnew').value;
     if (password.length < 8) return toast('Password must be at least 8 characters');
     try {
       let credential;
       if (!current) {
-        if (!googleReady) return toast('Type your current password');
+        if (!googleReady) return toast('Google sign-in is not ready. Type your current password.');
         // The popup must open straight from the click, so nothing is awaited before this line.
         const result = await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
         credential = await result.user.getIdToken();
@@ -43,9 +42,11 @@
       await call('/auth/password', 'POST', { password, current, credential });
       $('#pwnew').value = $('#pwold').value = ''; toast('Password saved. You can now log in with your email.');
     } catch (err) {
-      if (err.code !== 'auth/popup-closed-by-user') toast(err.code ? 'Google sign-in failed (' + err.code + ')' : err.message);
+      if (err.code !== 'auth/popup-closed-by-user') toast(err.code ? 'Google sign-in failed (' + err.code + ')' : err.message === 'Current password is wrong' ? 'Current password is wrong. Tap Save with Google instead.' : err.message);
     }
   };
+  $('#pwform').onsubmit = (e) => { e.preventDefault(); const current = $('#pwold').value; if (!current) return toast('Type your current password, or tap Save with Google'); savePassword(current); };
+  $('#pwgoogle').onclick = () => savePassword(''); // ignores the box, which browsers often fill with an old password
 
   function drawLibrary() {
     const q = $('#dq').value.trim().toLowerCase();
