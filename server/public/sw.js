@@ -1,6 +1,6 @@
 // Caches the app shell so Aurevia opens instantly. Live data (/api) is never cached.
-const CACHE = 'aurevia-v12';
-const SHELL = ['/', '/extras.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'aurevia-v14';
+const SHELL = ['/', '/extras.js', '/i18n.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

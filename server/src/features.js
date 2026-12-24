@@ -9,6 +9,9 @@ export const CARE_TASKS = {
   repot: { label: 'Check if it needs repotting', every: 365 },
 };
 const DAY = 86400e3;
+const MAX_PHOTOS = 52;
+// Only small JPEG data URLs are stored; anything else is refused.
+const jpeg = (v, max) => typeof v === 'string' && v.length <= max && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 const toMs = (t) => new Date(t.replace(' ', 'T') + 'Z').getTime();
 
 /**
@@ -53,6 +56,41 @@ export function registerFeatures(app, { db, ah, bad, requireUser, withPlant, lim
     res.json(await careList(req.plant));
   }));
 
+  const uploads = limiter(30, 3600e3, (r) => r.user.id);
+
+  app.get('/api/plants/:id/photos', requireUser, withPlant, ah(async (req, res) =>
+    res.json(await db.prepare('SELECT id, thumb, created_at FROM plant_photos WHERE plant_id = ? ORDER BY id DESC').all(req.plant.id))));
+
+  app.get('/api/plants/:id/photos/:photo', requireUser, withPlant, ah(async (req, res) => {
+    const row = await db.prepare('SELECT image FROM plant_photos WHERE id = ? AND plant_id = ?').get(Number(req.params.photo), req.plant.id);
+    return row ? res.json(row) : bad(res, 'Photo not found', 404);
+  }));
+
+  app.post('/api/plants/:id/photos', requireUser, withPlant, uploads, ah(async (req, res) => {
+    const { image, thumb } = req.body || {};
+    if (!jpeg(image, 400_000) || !jpeg(thumb, 60_000)) return bad(res, 'A small JPEG photo is required');
+    const { c } = await db.prepare('SELECT COUNT(*) AS c FROM plant_photos WHERE plant_id = ?').get(req.plant.id);
+    if (c >= MAX_PHOTOS) return bad(res, `You can keep ${MAX_PHOTOS} photos per plant. Delete an old one first.`);
+    await db.prepare('INSERT INTO plant_photos (plant_id, image, thumb) VALUES (?, ?, ?)').run(req.plant.id, image, thumb);
+    res.status(201).end();
+  }));
+
+  app.delete('/api/plants/:id/photos/:photo', requireUser, withPlant, ah(async (req, res) => {
+    const r = await db.prepare('DELETE FROM plant_photos WHERE id = ? AND plant_id = ?').run(Number(req.params.photo), req.plant.id);
+    return r.changes ? res.status(204).end() : bad(res, 'Photo not found', 404);
+  }));
+
+  app.put('/api/plants/:id/avatar', requireUser, withPlant, uploads, ah(async (req, res) => {
+    if (!jpeg(req.body?.image, 60_000)) return bad(res, 'A small JPEG photo is required');
+    await db.prepare('INSERT INTO plant_avatars (plant_id, image) VALUES (?, ?) ON CONFLICT (plant_id) DO UPDATE SET image = excluded.image').run(req.plant.id, req.body.image);
+    res.status(204).end();
+  }));
+
+  app.get('/api/avatars', requireUser, ah(async (req, res) => {
+    const rows = await db.prepare('SELECT plant_id, image FROM plant_avatars WHERE plant_id IN (SELECT id FROM plants WHERE user_id = ?)').all(req.user.id);
+    res.json(Object.fromEntries(rows.map((r) => [r.plant_id, r.image])));
+  }));
+
   app.post('/api/account/logout-all', requireUser, ah(async (req, res) => {
     await db.prepare('DELETE FROM push_subs WHERE user_id = ?').run(req.user.id);
     await db.prepare('DELETE FROM sessions WHERE user_id = ?').run(req.user.id);
@@ -65,7 +103,7 @@ export function registerFeatures(app, { db, ah, bad, requireUser, withPlant, lim
     // Children first, so this works whether or not the database enforces foreign keys.
     for (const sql of [
       `DELETE FROM readings WHERE ${mine}`, `DELETE FROM watering_events WHERE ${mine}`,
-      `DELETE FROM care_log WHERE ${mine}`, `DELETE FROM notified WHERE ${mine}`,
+      `DELETE FROM care_log WHERE ${mine}`, `DELETE FROM plant_photos WHERE ${mine}`, `DELETE FROM plant_avatars WHERE ${mine}`, `DELETE FROM notified WHERE ${mine}`,
       'DELETE FROM scans WHERE user_id = ?', 'DELETE FROM devices WHERE user_id = ?', 'DELETE FROM push_subs WHERE user_id = ?',
       'DELETE FROM plants WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?',
     ]) await db.prepare(sql).run(req.user.id);

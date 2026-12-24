@@ -68,6 +68,18 @@ const SCHEMA = [
     done_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (plant_id, task)
   )`,
+  `CREATE TABLE IF NOT EXISTS plant_photos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plant_id INTEGER NOT NULL REFERENCES plants(id) ON DELETE CASCADE,
+    image TEXT NOT NULL,
+    thumb TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_photos ON plant_photos (plant_id, id DESC)`,
+  `CREATE TABLE IF NOT EXISTS plant_avatars (
+    plant_id INTEGER PRIMARY KEY REFERENCES plants(id) ON DELETE CASCADE,
+    image TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS notified (
     plant_id INTEGER NOT NULL REFERENCES plants(id) ON DELETE CASCADE,
     alert_id TEXT NOT NULL,

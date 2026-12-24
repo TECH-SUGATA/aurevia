@@ -336,6 +336,7 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
 
   app.delete('/api/plants/:id', requireUser, withPlant, ah(async (req, res) => {
     await db.prepare('DELETE FROM devices WHERE plant_id = ?').run(req.plant.id);
+    for (const t of ['plant_photos', 'plant_avatars', 'care_log']) await db.prepare(`DELETE FROM ${t} WHERE plant_id = ?`).run(req.plant.id);
     await db.prepare('DELETE FROM plants WHERE id = ?').run(req.plant.id);
     res.status(204).end();
   }));
@@ -444,7 +445,7 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     if (typeof image_base64 !== 'string' || !['image/jpeg', 'image/png', 'image/webp'].includes(media_type)) return bad(res, 'image_base64 and media_type (jpeg/png/webp) are required');
     try {
       const plant = await ownedPlant(req);
-      const r = await diagnoseLeaf({ image_base64, media_type, plant });
+      const r = await diagnoseLeaf({ image_base64, media_type, plant, lang: req.headers['x-lang'] });
       const saved = await db.prepare('INSERT INTO scans (user_id, plant_id, diagnosis, confidence, advice, severity) VALUES (?,?,?,?,?,?)').run(req.user.id, plant?.id ?? null, String(r.diagnosis), num(r.confidence), String(r.advice ?? ''), String(r.severity ?? ''));
       res.json({ ...r, id: saved.lastInsertRowid });
     } catch (e) { console.error(e); bad(res, 'Diagnosis failed. Please try again.', 502); }
@@ -456,7 +457,7 @@ export function createApp(db, { sender = defaultSender(), google = defaultGoogle
     try {
       const plant = await ownedPlant(req);
       const hist = Array.isArray(history) ? history.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string') : [];
-      res.json(await chatAdvice({ question, plant, reading: plant ? await latest(plant.id) : null, history: hist }));
+      res.json(await chatAdvice({ question, plant, reading: plant ? await latest(plant.id) : null, history: hist, lang: req.headers['x-lang'] }));
     } catch (e) { console.error(e); bad(res, 'Assistant is unavailable right now.', 502); }
   });
 

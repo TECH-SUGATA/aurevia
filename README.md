@@ -80,6 +80,9 @@ It is a complete, multi-user product rather than a single-device demo. Anyone ca
 | 🪴 | **My garden** | All your plants and their health scores at a glance. |
 | 🎤 | **Voice questions** | Speak to the assistant on browsers that support speech recognition. |
 | 🗓️ | **Weekly report and care reminders** | This week against last week, plus feeding, cleaning and repotting reminders. |
+| 📸 | **Growth timeline and plant pictures** | A photo for each plant and a weekly photo history. |
+| 🌐 | **English and 10 Indian languages** | Main screens and AI answers in your language. |
+| 📄 | **PDF report and install button** | Save the weekly report as PDF; add the app to your home screen. |
 | 📚 | **Disease library** | Searchable guide to common houseplant problems. |
 | 🔐 | **Account controls** | Log out of all devices, or delete your account and its data. |
 | 📔 | **Leaf journal** | Past leaf scans for each plant. |

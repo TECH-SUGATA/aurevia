@@ -32,7 +32,8 @@ const client = () => {
   };
 };
 const pi = (token) => (b) => fetch(base + '/device/readings', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(b) }).then(async (r) => ({ status: r.status, data: await r.json() }));
-const newPi = async () => (await (await fetch(base + '/device/register', { method: 'POST' })).json());
+let piCount = 0; // each test Pi gets its own address, so the registration limit does not apply across tests
+const newPi = async () => (await (await fetch(base + '/device/register', { method: 'POST', headers: { 'x-forwarded-for': `10.9.0.${++piCount}` } })).json());
 
 test('signup, login, logout, validation', async () => {
   const a = client();
@@ -333,4 +334,21 @@ test('old readings are thinned to one per hour and recent ones are untouched', a
   assert.equal(await thinReadings(db, 0), 0);
   await thinReadings(db, 14);
   assert.equal((await db.prepare('SELECT COUNT(*) AS c FROM readings WHERE plant_id = ?').get(id)).c, 3);
+});
+
+test('photos and plant pictures are private, validated and deleted with the plant', async () => {
+  const a = await paired('pics@x.com'), b = await paired('pics2@x.com');
+  const img = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  assert.equal((await a.u(`/plants/${a.id}/photos`, 'POST', { image: img, thumb: img })).status, 201);
+  assert.equal((await a.u(`/plants/${a.id}/photos`, 'POST', { image: '"><img src=x>', thumb: img })).status, 400);
+  assert.equal((await a.u(`/plants/${a.id}/avatar`, 'PUT', { image: img })).status, 204);
+  const [photo] = (await a.u(`/plants/${a.id}/photos`)).data;
+  assert.equal((await a.u(`/plants/${a.id}/photos/${photo.id}`)).data.image, img);
+  assert.equal((await b.u(`/plants/${a.id}/photos`)).status, 404);
+  assert.equal((await b.u(`/plants/${b.id}/photos/${photo.id}`)).status, 404);
+  assert.equal((await b.u(`/plants/${b.id}/photos/${photo.id}`, 'DELETE')).status, 404);
+  assert.deepEqual((await b.u('/avatars')).data, {});
+  assert.equal((await a.u('/avatars')).data[a.id], img);
+  assert.equal((await a.u(`/plants/${a.id}`, 'DELETE')).status, 204);
+  for (const t of ['plant_photos', 'plant_avatars']) assert.equal((await db.prepare(`SELECT COUNT(*) AS c FROM ${t} WHERE plant_id = ?`).get(a.id)).c, 0);
 });

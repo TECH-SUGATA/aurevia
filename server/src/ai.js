@@ -82,15 +82,19 @@ async function callClaude({ system, messages, max_tokens = 600 }) {
   return data.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
 }
 
+// Extra instruction for people using the app in another language. Only known codes are used.
+const LANGS = { hi: 'Hindi', bn: 'Bengali', mr: 'Marathi', te: 'Telugu', ta: 'Tamil', gu: 'Gujarati', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi', or: 'Odia' };
+const speak = (lang, extra = '') => (Object.hasOwn(LANGS, lang) ? ` Write your answer in simple ${LANGS[lang]}.${extra}` : '');
+
 export const aiEnabled = () => Boolean(KEY() || GKEY());
 
-export async function diagnoseLeaf({ image_base64, media_type, plant }) {
+export async function diagnoseLeaf({ image_base64, media_type, plant, lang }) {
   if (!aiEnabled()) {
     return { diagnosis: 'Demo result (AI key not set)', confidence: 0, severity: 'none',
       advice: 'Set GEMINI_API_KEY (free) or ANTHROPIC_API_KEY on the server to get real leaf diagnoses.', demo: true };
   }
   const text = await callAI({
-    system: 'You are a plant pathologist. Look at the leaf photo and reply with ONLY a JSON object: {"diagnosis": string, "confidence": number 0-100, "severity": "none"|"mild"|"moderate"|"severe", "advice": string (2-3 short sentences of practical care steps)}. If the image is not a plant leaf, say so in diagnosis with confidence 0.',
+    system: 'You are a plant pathologist. Look at the leaf photo and reply with ONLY a JSON object: {"diagnosis": string, "confidence": number 0-100, "severity": "none"|"mild"|"moderate"|"severe", "advice": string (2-3 short sentences of practical care steps)}. If the image is not a plant leaf, say so in diagnosis with confidence 0.' + speak(lang, ' Keep the JSON keys and the severity value in English.'),
     messages: [{ role: 'user', content: [
       { type: 'image', source: { type: 'base64', media_type, data: image_base64 } },
       { type: 'text', text: plant ? `Plant: ${plant.name} (${profileOf(plant.species).label}).` : 'Diagnose this leaf.' },
@@ -100,7 +104,7 @@ export async function diagnoseLeaf({ image_base64, media_type, plant }) {
   catch { return { diagnosis: 'Could not read the result', confidence: 0, severity: 'none', advice: text.slice(0, 300) }; }
 }
 
-export async function chatAdvice({ question, plant, reading, history = [] }) {
+export async function chatAdvice({ question, plant, reading, history = [], lang }) {
   if (!aiEnabled()) {
     return { answer: `Monty's latest readings: moisture ${reading?.moisture ?? '?'}%, ${reading?.temperature ?? '?'}°C, pH ${reading?.ph ?? '?'}. Set GEMINI_API_KEY (free) or ANTHROPIC_API_KEY to enable full answers.`, demo: true };
   }
@@ -110,7 +114,7 @@ export async function chatAdvice({ question, plant, reading, history = [] }) {
     ctx = `Plant: ${plant.name} (${label}). Latest readings: moisture ${reading.moisture}%, temperature ${reading.temperature}°C, pH ${reading.ph}. Healthy ranges: moisture ${g.moisture.lo}-${g.moisture.hi}%, temperature ${g.temperature.lo}-${g.temperature.hi}°C, pH ${g.ph.lo}-${g.ph.hi}.`;
   }
   const answer = await callAI({
-    system: `You are Aurevia, a friendly plant-care assistant. Be concise (under 100 words) and practical. ${ctx}`,
+    system: `You are Aurevia, a friendly plant-care assistant. Be concise (under 100 words) and practical. ${ctx}${speak(lang)}`,
     messages: [...history.slice(-6), { role: 'user', content: question }],
     fast: true,
     max_tokens: 500,
